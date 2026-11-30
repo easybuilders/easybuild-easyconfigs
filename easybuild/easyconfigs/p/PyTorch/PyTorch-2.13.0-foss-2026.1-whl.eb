@@ -1,0 +1,48 @@
+easyblock = 'PythonBundle'
+
+name = 'PyTorch'
+version = '2.13.0'
+versionsuffix = '-whl'
+
+homepage = 'https://pytorch.org/'
+description = """PyTorch is an optimized tensor library for deep learning using GPUs and CPUs.
+Used for applications such as computer vision, deep learning research and
+natural language processing.
+This module provides the official wheels of PyTorch from pytorch.org"""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+_torch_wheel_pyver = 'cp%(pymajver)s%(pyminver)s-cp%(pymajver)s%(pyminver)s'
+_torch_wheel_source = {
+    'aarch64': f'torch-{version}%2Bcpu-{_torch_wheel_pyver}-manylinux_2_28_aarch64.whl',
+    'x86_64': f'torch-{version}%2Bcpu-{_torch_wheel_pyver}-manylinux_2_28_x86_64.whl'
+}
+
+dependencies = [
+    ('Python', '3.14.2'),
+    ('SciPy-bundle', '2026.05'),
+    ('networkx', '3.6.1'),
+    ('sympy', '1.14.0'),
+]
+
+exts_list = [
+    ('torch', f'{version}+cpu', {
+        'source_urls': ['https://download.pytorch.org/whl/cpu'],
+        'sources': [_torch_wheel_source[ARCH]],
+        'checksums': [{
+            'torch-2.13.0%2Bcpu-cp314-cp314-manylinux_2_28_aarch64.whl':
+                'ca021f9eb2f8345c83fa03e3a04587308afb8df71bd472670b3ece00df58621c',
+            'torch-2.13.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl':
+                'd20fa53ee744502fa4c69818a720b05ca0d37abd055d4f6e66cae155114bc691',
+        }],
+    }),
+]
+
+_torch_site_packages = 'lib/python%(pyshortver)s/site-packages/torch'
+modextrapaths = {
+    'CMAKE_PREFIX_PATH': _torch_site_packages,
+    'LD_LIBRARY_PATH': f'{_torch_site_packages}/lib',
+    'LIBRARY_PATH': f'{_torch_site_packages}/lib',
+}
+
+moduleclass = 'ai'
