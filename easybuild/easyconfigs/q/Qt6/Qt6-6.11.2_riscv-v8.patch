@@ -1,3 +1,26 @@
+/*
+
+RISC-V compatibility fixes for V8 assembler and Liftoff.
+
+  1. Assembler buffer growth:
+Replace the architecture-specific buffer size calculation and maximum size check in Assembler::GrowBuffer() with the common
+ComputeNewBufferSize(BufferGrowthStrategy::kDoubleCapped1MB) mechanism.
+Remove the redundant kMaximalBufferSize declaration from the RISC-V Assembler class.
+
+This aligns the RISC-V implementation with the common V8 assembler infrastructure, centralizing buffer growth and 
+maximum-size validation in AssemblerBase.
+
+  2. Liftoff Move() template specializations:
+Explicitly mark the Register and DoubleRegister Move() implementations as template specializations and inline them.
+Add a Simd128Register specialization using V8_ASSUME(false), indicating that this particular move operation is not expected
+to be reached.
+
+These changes make the RISC-V Liftoff implementation consistent with V8's template specialization conventions used by other
+architecture backends, while explicitly handling the Simd128Register overload.
+
+Origin: https://build.opensuse.org/package/show/home:Andreas_Schwab:riscv:chromium/qt6-webengine
+
+*/
 Index: qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.cc
 ===================================================================
 --- a/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.cc

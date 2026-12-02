@@ -1,3 +1,31 @@
+/*
+RISC-V compatibility fix: update Delay::ProcessARateVector signature.
+
+The scalar fallback implementation of Delay::ProcessARateVector() uses and outdated function signature, which is 
+incompatible with the current Blink interface.
+
+Update the destination parameter from float* to base::span<float> and the frames_to_process parameter from uint32_t
+to size_t to match the updated declaration in delay.h.
+
+This fallback implementation is used on architectures without dedicated SIMD/NEON implementations. Although it does 
+not perform vectorized processing, its signature must remain consistent with the class declaration for the code to 
+compile on architectures such as RISC-V.
+
+
+RISC-V compatibility fix: disable clang::musttail for GCC on RISC-V.
+
+GCC on RISC-V does not properly support the tail-call functions used by skcms when the clang::musttail attribute is
+enabled. This can result in compilation failures when building Chromium for RISC-V.
+
+Add an explicit check for __riscv when evaluating __has_cpp_attribute(clang::musttail). This prevents 
+SKCMS_HAS_MUSTTAIL from being enabled on RISC-V, allowing skcms to us its regular non-musttail implementation 
+instead.
+
+This is safe because musttail is an optional optimization and is not required for correctness.
+
+Origin: https://build.opensuse.org/package/show/home:Andreas_Schwab:riscv:chromium/qt6-webengine
+*/
+
 Index: qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/third_party/blink/renderer/platform/audio/delay.cc
 ===================================================================
 --- a/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/third_party/blink/renderer/platform/audio/delay.cc
