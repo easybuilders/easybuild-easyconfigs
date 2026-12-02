@@ -1559,7 +1559,23 @@ class EasyConfigTest(TestCase):
                     ec_fn = os.path.basename(ec.path)
                     failing_checks.append("No custom sanity_check_paths found in %s" % ec_fn)
 
-        self.assertFalse(failing_checks, '\n'.join(failing_checks))
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
+
+    @skip_if_not_pr_to_non_main_branch()
+    def test_pr_cmake_offline_build(self):
+        """Enforce offline build for CMake-based easyconfigs."""
+
+        failing_checks = []
+
+        for ec in self.changed_ecs:
+            easyblock = ec.get('easyblock')
+            if easyblock and easyblock.startswith('CMake') and ec.get('offline') is None:
+                failing_checks.append(f"'offline' should be set to True in {os.path.basename(ec.path)}."
+                                      "If absolutely necessary, set to False with a comment explaining why.")
+
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
 
     @skip_if_not_pr_to_non_main_branch()
     def test_pr_https(self):
