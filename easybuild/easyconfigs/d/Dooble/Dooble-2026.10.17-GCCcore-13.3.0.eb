@@ -1,0 +1,58 @@
+easyblock = 'ConfigureMake'
+
+name = 'Dooble'
+version = '2026.10.17'
+
+homepage = 'https://textbrowser.github.io/dooble/'
+description = """Dooble is a scientific, minimal, and privacy-focused Web browser
+ built on Qt and Qt WebEngine."""
+
+toolchain = {'name': 'GCCcore', 'version': '13.3.0'}
+
+source_urls = ['https://github.com/textbrowser/dooble/archive/refs/tags/']
+sources = ['%(version)s.tar.gz']
+
+builddependencies = [
+    ('binutils', '2.42'),
+    ('pkgconf', '2.2.0'),
+]
+
+dependencies = [
+    ('Qt6', '6.7.2'),
+    ('zlib', '1.3.1'),
+]
+
+skipsteps = ['configure']
+
+prebuildopts = (
+    'mkdir -p qtwebengine_dictionaries && '
+    'qmake PREFIX=%(installdir)s '
+    'DOOBLE_DICTIONARIES_DIRECTORY=$PWD/qtwebengine_dictionaries '
+    'dooble.pro '
+    '-after QMAKE_CXXFLAGS_RELEASE+="-Wno-error=zero-as-null-pointer-constant $CXXFLAGS" && '
+)
+
+install_cmd = (
+    'mkdir -p %(installdir)s/bin %(installdir)s/share/dooble && '
+    'cp -a Dooble qtwebengine_dictionaries %(installdir)s/bin/ && '
+    'cp -a Data Documentation Icons Images Translations %(installdir)s/share/dooble/'
+)
+
+# Chromium's sandbox requires unprivileged user namespaces (often disabled on HPC kernels)
+# or a root-owned setuid helper binary (impossible on read-only user-space installs).
+# Disabling the sandbox allows QtWebEngine to run on shared HPC nodes and in containers.
+modextravars = {
+    'QTWEBENGINE_DISABLE_SANDBOX': '1',
+}
+
+sanity_check_paths = {
+    'files': ['bin/Dooble'],
+    'dirs': ['share/dooble'],
+}
+
+sanity_check_commands = [
+    'Dooble --help',
+]
+
+moduleclass = 'tools'
+
