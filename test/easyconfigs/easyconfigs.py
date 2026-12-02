@@ -656,7 +656,7 @@ class EasyConfigTest(TestCase):
             ],
             # Pydot <3 is explicitely required by cwltool
             'pydot': [(r'2\.0\.0', [r'LINC-5.0-foss-2023b',
-                                    r'toil-cwl-8.2.0-foss-2023b',
+                                    r'toil-8.2.0-foss-2023b-cwl',
                                     r'cwltool-3.1.20250110105449-foss-2023b'])],
             # bakta requires PyHMMER 0.10.15
             'PyHMMER': [(r'0\.10\.15', [r'bakta-1\.10\.1'])],
@@ -706,8 +706,6 @@ class EasyConfigTest(TestCase):
             'VTK': [('9.2.6;', ['Visit-3.4.1-'])],
             # wxPython 4.2.0 depends on wxWidgets 3.2.0
             'wxWidgets': [(r'3\.2\.0', [r'wxPython-4\.2\.0', r'GRASS-8\.2\.0', r'QGIS-3\.28\.1'])],
-            # allow hatch-* build tools to depend on whichever hatchling they wish (as they are just build deps)
-            'hatchling': [(r'.*', [r'hatch-.*'])]
         }
         if dep in alt_dep_versions and len(dep_vars) > 1:
             for key in list(dep_vars):
@@ -717,6 +715,16 @@ class EasyConfigTest(TestCase):
                         # only filter if the easyconfig using this dep variants is known
                         if all(any(re.search(p, x) for p in parents) for x in dep_vars[key]):
                             dep_vars.pop(key)
+
+        # hatch-* build tools may use whichever hatchling they wish, since it is only a build dependency
+        if dep == 'hatchling' and len(dep_vars) > 1:
+            for key in list(dep_vars):
+                ecs = dep_vars[key]
+                if all(ec.startswith('hatch-') for ec in ecs):
+                    dep_vars.pop(key)
+                # always retain at least one dep variant
+                if len(dep_vars) == 1:
+                    break
 
         # only single variant is always OK
         if len(dep_vars) == 1:
@@ -1268,8 +1276,8 @@ class EasyConfigTest(TestCase):
                     file_versions.append((LooseVersion(version), ec))
 
         most_recent = sorted(file_versions)[-1]
-        self.assertEqual(most_recent[0], LooseVersion('5.4.1'))
-        self.assertEqual(most_recent[1], 'EasyBuild-5.4.1.eb')
+        self.assertEqual(most_recent[0], LooseVersion('5.4.2'))
+        self.assertEqual(most_recent[1], 'EasyBuild-5.4.2.eb')
 
     def test_easyconfig_name_clashes(self):
         """Make sure there is not a name clash when all names are lowercase"""
@@ -1551,7 +1559,23 @@ class EasyConfigTest(TestCase):
                     ec_fn = os.path.basename(ec.path)
                     failing_checks.append("No custom sanity_check_paths found in %s" % ec_fn)
 
-        self.assertFalse(failing_checks, '\n'.join(failing_checks))
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
+
+    @skip_if_not_pr_to_non_main_branch()
+    def test_pr_cmake_offline_build(self):
+        """Enforce offline build for CMake-based easyconfigs."""
+
+        failing_checks = []
+
+        for ec in self.changed_ecs:
+            easyblock = ec.get('easyblock')
+            if easyblock and easyblock.startswith('CMake') and ec.get('offline') is None:
+                failing_checks.append(f"'offline' should be set to True in {os.path.basename(ec.path)}."
+                                      "If absolutely necessary, set to False with a comment explaining why.")
+
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
 
     @skip_if_not_pr_to_non_main_branch()
     def test_pr_https(self):
@@ -1944,7 +1968,7 @@ def template_easyconfig_test(self, spec):
     dummy_template_values = {
         'builddir': '/dummy/builddir',
         'installdir': '/dummy/installdir',
-        'startdir': '/dummy/startdir',
+        'start_dir': '/dummy/startdir',
         'parallel': '2',
     }
     ec.template_values.update(dummy_template_values)
