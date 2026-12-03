@@ -88,26 +88,12 @@ components = [
         'full_llvm': False,
         'skip_all_tests': True,
         'skip_sanitizer_tests': True,
+        'build_shared_libs': True,
         'configopts': ' '.join([
-            '-DLLVM_ENABLE_PROJECTS="clang;lld;clang-tools-extra;mlir;flang"',
-            '-DLLVM_ENABLE_RUNTIMES="compiler-rt;libunwind"',
-            '-DLLVM_TARGETS_TO_BUILD="AMDGPU;X86"',
             '-DLLVM_ENABLE_ASSERTIONS=OFF',
             '-DLLVM_ENABLE_RTTI=ON',
-            '-DLLVM_BUILD_LLVM_DYLIB=ON',
-            '-DLLVM_LINK_LLVM_DYLIB=ON',
             '-DLLVM_ENABLE_TERMINFO=OFF',
-            '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
             '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
-            '-DLIBCXX_ENABLE_SHARED=ON',
-            '-DLIBCXX_ENABLE_STATIC=OFF',
-            '-DLIBCXX_INSTALL_LIBRARY=ON',
-            '-DLIBCXX_INSTALL_HEADERS=ON',
-            '-DLIBCXXABI_ENABLE_SHARED=ON',
-            '-DLIBCXXABI_ENABLE_STATIC=OFF',
-            '-DLLVM_INSTALL_UTILS=ON',
-            '-DLLVM_ENABLE_LIBCXX=ON',
-            '-DCMAKE_Fortran_FLAGS=',
         ])
     }),
     ('ROCm-comgr', 'rocm-%s' % _rocm_version, {
@@ -128,6 +114,7 @@ components = [
             {f'ROCR-Runtime-rocm-{_rocm_version}.tar.gz':
                 'fa673a8449be0853acaceb139b6b87abbc66c050b6e92745c26445722725cb05'},
         ],
+        'prebuildopts': 'export ROCM_PATH=%(installdir)s && ',
         'configopts': local_common_cmake_configopts + ' -DBUILD_SHARED_LIBS=ON',
     }),
     ('aomp-extras', 'rocm-%s' % _rocm_version, {
@@ -142,24 +129,21 @@ components = [
     }),
     ('llvm-project-openmp', '%s-rocm-%s' % (_llvm_version, _rocm_version), {
         'easyblock': 'EB_ROCm_minus_LLVM',
-        'sources': [
-            {
-                'download_filename': 'rocm-%s.tar.gz' % _rocm_version,
-                'filename': local_rocm_llvm_source,
-                'extract_cmd': 'tar xfz %%s && mv llvm-project-rocm-%s llvm-project-%%(version)s.src' % _rocm_version,
-            },
-            {
-                'filename': f'ROCR-Runtime-rocm-{_rocm_version}.tar.gz',
-                'extract_cmd': 'tar xfz %s',  # Extract ROCR sources for offload runtime
-            },
-        ],
+        'sources': [{
+            'download_filename': 'rocm-%s.tar.gz' % _rocm_version,
+            'filename': local_rocm_llvm_source,
+            # extract into a separate dir, so changes made to the source tree by the first llvm-project component
+            # don't leak into this build (ROCR-Runtime sources are already unpacked by the ROCR-Runtime component)
+            'extract_cmd': 'tar xfz %%s && mv llvm-project-rocm-%s %%(name)s-%%(version)s.src' % _rocm_version,
+        }],
+        'patches': ['ROCm-LLVM-22.0.0-ROCm-7.2.3_fix-flang-openmp.patch'],
         'checksums': [
             {local_rocm_llvm_source:
                 '6239fa0c72b150cf0a325676264d3030a67389dec4fca7103f563a70c2b70114'},
-            {f'ROCR-Runtime-rocm-{_rocm_version}.tar.gz':
-                'fa673a8449be0853acaceb139b6b87abbc66c050b6e92745c26445722725cb05'},
+            # ROCm-LLVM-22.0.0-ROCm-7.2.3_fix-flang-openmp.patch
+            '74471ee320c4d839a433c04b9d35db868f2a13c08183297d1a09ec580ca1d7e9',
         ],
-        'start_dir': f'llvm-project-{_llvm_version}-rocm-{_rocm_version}.src',
+        'start_dir': f'llvm-project-openmp-{_llvm_version}-rocm-{_rocm_version}.src',
         'bootstrap': True,
         'build_lld': True,
         'build_clang_extras': False,
@@ -170,43 +154,28 @@ components = [
         'full_llvm': False,
         'skip_all_tests': True,
         'skip_sanitizer_tests': True,
+        'build_shared_libs': True,
         'configopts': ' '.join([
-            '-DLLVM_ENABLE_PROJECTS="clang;lld;flang"',
-            '-DLLVM_ENABLE_RUNTIMES="compiler-rt;libunwind;openmp;offload"',
-            '-DLLVM_TARGETS_TO_BUILD="AMDGPU;X86"',
             '-DLLVM_ENABLE_ASSERTIONS=OFF',
             '-DLLVM_ENABLE_RTTI=ON',
-            '-DLLVM_BUILD_LLVM_DYLIB=ON',
-            '-DLLVM_LINK_LLVM_DYLIB=ON',
             '-DLLVM_ENABLE_TERMINFO=OFF',
             '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
             '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
-            '-DLIBCXX_ENABLE_SHARED=ON',
-            '-DLIBCXX_ENABLE_STATIC=OFF',
-            '-DLIBCXX_INSTALL_LIBRARY=ON',
-            '-DLIBCXX_INSTALL_HEADERS=ON',
-            '-DLIBCXXABI_ENABLE_SHARED=ON',
-            '-DLIBCXXABI_ENABLE_STATIC=OFF',
-            '-DLLVM_INSTALL_UTILS=ON',
-            '-DLLVM_ENABLE_LIBCXX=ON',
             '-DOPENMP_ENABLE_LIBOMPTARGET=ON',
             '-DLIBOMPTARGET_ENABLE_DEBUG=ON',
             '-DLIBOMPTARGET_NO_SANITIZER_AMDGPU=ON',
             '-DLLVM_RUNTIME_TARGETS="default;amdgcn-amd-amdhsa"',
             '-DRUNTIMES_amdgcn-amd-amdhsa_LLVM_ENABLE_RUNTIMES=openmp',
             '-DRUNTIMES_amdgcn-amd-amdhsa_LLVM_ENABLE_PER_TARGET_RUNTIME_DIR=ON',
-            '-DCMAKE_Fortran_FLAGS=',
         ])
     }),
 
 ]
 
-sanity_check_components = ['llvm-project']
+sanity_check_components = ['llvm-project', 'llvm-project-openmp']
 
 modextravars = {
     'HIP_DEVICE_LIB_PATH': '%(installdir)s/amdgcn/bitcode',
-    'ROCM_DEVICE_LIBS_INSTALL_PREFIX_PATH': '%(installdir)s',
-    'ROCM_DEVICE_LIBS_BITCODE_INSTALL_LOC': '%(installdir)s/lib/clang/%(version_major)s/lib/amdgcn',
 }
 
 moduleclass = 'tools'
