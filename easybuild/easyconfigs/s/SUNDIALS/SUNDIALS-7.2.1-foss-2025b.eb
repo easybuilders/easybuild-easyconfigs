@@ -1,0 +1,49 @@
+easyblock = 'CMakeMake'
+
+name = 'SUNDIALS'
+version = '7.2.1'
+
+homepage = 'https://computing.llnl.gov/projects/sundials'
+
+description = "SUNDIALS: SUite of Nonlinear and DIfferential/ALgebraic Equation Solvers"
+
+toolchain = {'name': 'foss', 'version': '2025b'}
+toolchainopts = {'openmp': True, 'usempi': True, 'pic': True}
+
+source_urls = ['https://github.com/LLNL/sundials/releases/download/v%(version)s/']
+sources = [SOURCELOWER_TAR_GZ]
+checksums = ['3781e3f7cdf372ca12f7fbe64f561a8b9a507b8a8b2c4d6ce28d8e4df4befbea']
+
+# patches = [
+#     '%(name)s-6.6.0_fix_bad_find_library_calls.patch',
+# ]
+
+builddependencies = [
+    ('CMake', '4.0.3'),
+]
+
+dependencies = [
+    ('SuiteSparse', '7.11.0'),
+]
+
+_copts = [
+    '-DENABLE_MPI=ON',
+    '-DENABLE_OPENMP=ON',
+    '-DENABLE_LAPACK=ON',
+    '-DENABLE_KLU=ON',
+]
+configopts = ' '.join(_copts)
+
+local_solvers = ['arkode', 'cvode', 'cvodes', 'ida', 'idas', 'kinsol']
+
+sanity_check_paths = {
+    'files': ['lib/libsundials_%s.a' % s for s in local_solvers +
+              ['nvecopenmp', 'nvecparallel', 'nvecserial']] +
+             ['lib/libsundials_%s.%s' % (s, SHLIB_EXT) for s in local_solvers +
+              ['nvecopenmp', 'nvecparallel', 'nvecserial']],
+    'dirs': ['examples/%s' % s for s in local_solvers] +
+            ['include/%s' % s for s in local_solvers] +
+            ['include/nvector', 'include/sundials'],
+}
+
+moduleclass = 'math'
