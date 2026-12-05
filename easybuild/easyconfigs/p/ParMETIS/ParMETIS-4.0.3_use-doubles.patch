@@ -1,0 +1,21 @@
+# ParMETIS bundles its own private copy of METIS (metis/include/metis.h) which
+# defaults to REALTYPEWIDTH 32 (float weights). The METIS module used elsewhere
+# in this toolchain (METIS/5.1.0-GCCcore-13.3.0) is patched with
+# METIS-5.1.0-use-doubles.patch to use REALTYPEWIDTH 64 (double weights), and
+# Trilinos/Zoltan is built expecting that 64-bit real convention. Without this
+# matching patch, Zoltan hands ParMETIS_V3_PartKway 8-byte double weight arrays
+# that ParMETIS misreads as 4-byte floats, corrupting tpwgts/ubvec and causing
+# "PARMETIS ERROR: The sum of tpwgts for constraint #0 is not 1.0".
+# Author Ben Fulton (Imperial College London/UK)
+diff -ur parmetis-4.0.3.orig/metis/include/metis.h parmetis-4.0.3/metis/include/metis.h
+--- parmetis-4.0.3.orig/metis/include/metis.h	2026-07-21 11:05:18.918645704 +0100
++++ parmetis-4.0.3/metis/include/metis.h	2026-07-21 11:05:18.929645618 +0100
+@@ -40,7 +40,7 @@
+    32 : single precission floating point (float)
+    64 : double precission floating point (double)
+ --------------------------------------------------------------------------*/
+-#define REALTYPEWIDTH 32
++#define REALTYPEWIDTH 64
+ 
+ 
+ 
