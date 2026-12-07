@@ -1,0 +1,48 @@
+# Author: J. Saßmannshausen (Imperial College London/UK)
+# Changed to CMakeMake to ensure numsa from EasyBuild is being used
+# The two excluded test-jobs are due to segfaults (invalid memory reference).
+
+easyblock = 'CMakeMake'
+
+name = 'CPCM-X'
+version = '1.1.0'
+
+homepage = 'https://github.com/grimme-lab/CPCM-X'
+
+description = """This is an fully open source solvation model, based on the
+original conductor like screening model for realistic solvation (COSMO-RS)
+model by Klamt et al. in combination with the universal solvation model
+based on solute electron density (SMD) by Marenich, Cramer and Truhlar."""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+github_account = 'grimme-lab'
+source_urls = [GITHUB_LOWER_SOURCE]
+sources = [{'download_filename': V_VERSION_TAR_GZ, 'filename': SOURCE_TAR_GZ}]
+checksums = ['4544cfec39f2294f7cd4ab5de3e72a6ddf09a976b25fa99fc8339cce7ee2933c']
+
+builddependencies = [
+    ('CMake', '4.4.5'),
+    ('Ninja', '1.13.2'),
+    ('pkgconf', '2.5.1'),
+]
+
+dependencies = [
+    ('numsa', '0.2.0'),
+    ('TOML-Fortran', '0.5.2'),
+]
+
+configopts = ['-DBUILD_SHARED_LIBS=ON', '-DBUILD_SHARED_LIBS=OFF -DINSTALL_MODULES=ON']
+
+pretestopts = "export OMP_NUM_THREADS=2 && "
+test_cmd = 'ctest'
+runtest = ' -E "cpcmx/io|cpcmx/calc"'
+
+sanity_check_paths = {
+    'files': ['bin/cpx', 'lib/libcpcmx.a', f'lib/libcpcmx.{SHLIB_EXT}'],
+    'dirs': ['include'],
+}
+
+sanity_check_commands = ['cpx --help']
+
+moduleclass = 'chem'

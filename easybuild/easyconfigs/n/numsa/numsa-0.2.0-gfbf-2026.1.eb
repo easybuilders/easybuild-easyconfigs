@@ -1,0 +1,43 @@
+# Author: J. Saßmannshausen (Imperial College London/UK)
+# Changed to CMakeMake to ensure CPCM-X will use this version,
+# and not download one from the internet.
+# However, right now it does not seem to have the test jobs enabled.
+
+easyblock = 'CMakeMake'
+
+name = 'numsa'
+version = '0.2.0'
+
+homepage = 'https://github.com/grimme-lab/numsa'
+description = """Numerical surface area integrator for molecular inputs.
+This project is based on routines from xtb and dftb+."""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+github_account = 'grimme-lab'
+source_urls = [GITHUB_LOWER_SOURCE]
+sources = [{'download_filename': V_VERSION_TAR_GZ, 'filename': SOURCE_TAR_GZ}]
+checksums = ['3257a18a7f98c9cae2bc8e0cbb4f0171d2f94c4592ac0673b7932e0220f31d99']
+
+builddependencies = [
+    ('CMake', '4.4.5'),
+    ('pkgconf', '2.5.1'),
+    ('test-drive', '0.6.1'),
+]
+
+dependencies = [
+    ('multicharge', '0.6.0'),  # for mctc-lib and mstore
+]
+
+configopts = ['-DBUILD_SHARED_LIBS=ON', '-DBUILD_SHARED_LIBS=OFF']
+
+post_install_cmds = ['cd %(installdir)s/bin && ln -s numsa-exe numsa']
+
+sanity_check_paths = {
+    'files': ['bin/numsa', 'lib/libnumsa.a', f'lib/libnumsa.{SHLIB_EXT}'],
+    'dirs': ['include'],
+}
+
+sanity_check_commands = ['numsa --help']
+
+moduleclass = 'chem'

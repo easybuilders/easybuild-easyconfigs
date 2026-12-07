@@ -1,0 +1,64 @@
+easyblock = 'Bundle'
+
+name = 'multicharge'
+version = '0.6.0'
+
+homepage = 'https://github.com/grimme-lab/multicharge'
+description = """Electronegativity equilibration model for atomic partial charges."""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+toolchainopts = {'pic': True}
+
+builddependencies = [
+    ('CMake', '4.4.5'),
+    ('Ninja', '1.13.2'),
+]
+
+dependencies = [
+    ('json-fortran', '9.3.1'),
+]
+
+default_easyblock = 'CMakeMake'
+
+default_component_specs = {
+    'source_urls': ['https://github.com/grimme-lab/%(name)s/archive'],
+    'sources': [{'download_filename': 'v%(version)s.tar.gz', 'filename': SOURCE_TAR_GZ}],
+    'start_dir': '%(name)s-%(version)s',
+    'runtest': True,
+}
+
+components = [
+    ('mctc-lib', '0.7.0', {
+        'checksums': ['83ddeea24082d25c62db375ad8bd7f53e49e6d81dc834613b1da77b1ca8a8813'],
+        'configopts': '-DBUILD_SHARED_LIBS=ON',
+    }),
+    # 2nd entry to mctc-lib, to also build static librarY
+    ('mctc-lib', '0.7.0', {
+        'checksums': ['83ddeea24082d25c62db375ad8bd7f53e49e6d81dc834613b1da77b1ca8a8813'],
+        'configopts': '-DBUILD_SHARED_LIBS=OFF',
+    }),
+    ('mstore', '0.4.0', {
+        'checksums': ['c6743437baedfa900fc23220a00ea308750365262b998c73c3de65f7938bb282'],
+        'configopts': '-DBUILD_SHARED_LIBS=ON',
+        # no tests available for mstore
+        'runtest': False,
+    }),
+    (name, version, {
+        'easyblock': 'CMakeNinja',
+        'checksums': ['129ab0325663e9155b5d91c4364199cec5fc0cbecdfe047cc24a37aa2f7a50e0'],
+    }),
+]
+
+sanity_check_paths = {
+    'files': ['bin/mctc-convert', 'bin/mstore-fortranize', 'bin/mstore-info', 'bin/multicharge',
+              'lib/libmctc-lib.%s' % SHLIB_EXT, 'lib/libmstore.%s' % SHLIB_EXT, 'lib/libmulticharge.a'],
+    'dirs': ['include/mctc-lib', 'include/mstore', 'include/multicharge', 'lib/cmake', 'lib/pkgconfig'],
+}
+
+sanity_check_commands = [
+    "mctc-convert --help",
+    "mstore-info --help",
+    "multicharge --help",
+]
+
+moduleclass = 'chem'
