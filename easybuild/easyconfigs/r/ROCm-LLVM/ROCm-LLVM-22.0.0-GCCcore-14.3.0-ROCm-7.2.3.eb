@@ -42,6 +42,8 @@ dependencies = [
 ]
 
 local_rocm_llvm_source = 'llvm-project-rocm-%s.tar.gz' % _rocm_version
+local_rocm_systems_source = 'rocm-systems-rocm-%s.tar.gz' % _rocm_version
+local_rocm_systems_checksum = 'e90cfd8694af28a56433c8827a581ee12a4ba835f0d952436741d9e0f3f8685b'
 local_common_cmake_configopts = ' '.join([
     '-DCMAKE_C_COMPILER=%(installdir)s/bin/clang',
     '-DCMAKE_CXX_COMPILER=%(installdir)s/bin/clang++',
@@ -109,10 +111,15 @@ components = [
                        ' -DROCM_DIR=%(installdir)s/share/rocm/cmake')
     }),
     ('ROCR-Runtime', 'rocm-%s' % _rocm_version, {
-        'srcdir': '%(name)s-%(version)s',
+        'source_urls': ['https://github.com/ROCm/rocm-systems/archive/'],
+        'sources': [{
+            'download_filename': f'rocm-{_rocm_version}.tar.gz',
+            'filename': local_rocm_systems_source,
+        }],
+        'srcdir': f'rocm-systems-rocm-{_rocm_version}/projects/rocr-runtime',
         'checksums': [
-            {f'ROCR-Runtime-rocm-{_rocm_version}.tar.gz':
-                'fa673a8449be0853acaceb139b6b87abbc66c050b6e92745c26445722725cb05'},
+            {local_rocm_systems_source:
+                local_rocm_systems_checksum},
         ],
         'prebuildopts': 'export ROCM_PATH=%(installdir)s && ',
         'configopts': local_common_cmake_configopts + ' -DBUILD_SHARED_LIBS=ON',
