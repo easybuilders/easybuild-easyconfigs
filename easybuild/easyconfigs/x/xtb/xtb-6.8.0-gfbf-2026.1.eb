@@ -1,0 +1,57 @@
+# Meson does not install the Fortran module files required by some dependent packages.
+# Use CMake instead. TODO: check if this is fixed in newer xtb versions.
+
+easyblock = 'CMakeNinja'
+
+name = 'xtb'
+version = '6.8.0'
+# Use a post-6.7.1 snapshot for compatibility with tblite 0.6.0 and DFT-D4 4.x
+# _commit = 'b31754b'
+
+homepage = 'https://xtb-docs.readthedocs.io'
+description = "xtb - An extended tight-binding semi-empirical program package."
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+github_account = 'grimme-lab'
+source_urls = ['https://github.com/grimme-lab/xtb/archive/']
+sources = [SOURCE_TAR_GZ]
+
+builddependencies = [
+    ('CMake', '4.4.5'),
+    ('Ninja', '1.13.2'),
+    ('pkgconf', '2.5.1'),
+]
+
+dependencies = [
+    ('tblite', '0.8.0'),
+    ('CPCM-X', '1.1.0'),
+    ('DFT-D4', '4.3.1'),
+    ('Simple-DFTD3', '1.7.0'),
+]
+
+# Install the shared library and Fortran module files
+configopts = '-DBUILD_SHARED_LIBS=ON -DINSTALL_MODULES=ON '
+configopts += '-DBLAS_LIBRARIES="-lflexiblas" -DLAPACK_LIBRARIES="-lflexiblas" '
+
+pretestopts = "export OMP_NUM_THREADS=2 && "
+runtest = True
+
+sanity_check_paths = {
+    'files': [
+        'bin/xtb',
+        'include/xtb.h',
+        'lib/libxtb.a',
+        f'lib/libxtb.{SHLIB_EXT}',
+    ],
+    'dirs': ['include', 'share'],
+}
+
+sanity_check_commands = ['xtb --help']
+
+modextravars = {
+    'XTBHOME': '%(installdir)s',
+    'XTBPATH': '%(installdir)s',
+}
+
+moduleclass = 'chem'
