@@ -1,0 +1,191 @@
+Fix multiprocessing compatibility with MPI-enabled PETSc.
+
+Use a dedicated spawn context to avoid inheriting initialized MPI state
+through fork. Serialize postprocessing callbacks with cloudpickle and
+release worker solver objects before PETSc and MPI finalization.
+Propagate asynchronous TMS worker exceptions and adapt the TMS tests
+so that spawned workers receive the mocked coil data.
+
+Author: Pavel Tomanek (Inuits/UGent) with help from ChatGPT6
+
+--- a/simnibs/simulation/fem.py
++++ b/simnibs/simulation/fem.py
+@@ -6,7 +6,9 @@
+ import gc
+ import multiprocessing
++from multiprocessing.util import Finalize
+ import time
+ import copy
+ import warnings
+ import atexit
++import cloudpickle
+ import h5py
+@@ -46,3 +48,28 @@
++# Do not fork a process that may already have initialized PETSc/MPI.
++_MP_CONTEXT = multiprocessing.get_context('spawn')
++
++
++class _PicklableCallback:
++    """Allow local postprocessing functions to be sent to spawned workers."""
++
++    def __init__(self, func):
++        self.func = func
++
++    def __getstate__(self):
++        return cloudpickle.dumps(self.func)
++
++    def __setstate__(self, state):
++        self.func = cloudpickle.loads(state)
++
++    def __call__(self, *args, **kwargs):
++        return self.func(*args, **kwargs)
++
++
++def _release_worker_solver(S):
++    # Destroy the solver before the PETSc atexit handler finalizes MPI.
++    S._solver = None
++
++
+ _PETSC_IS_INITILIZED = False
+ def _initialize_petsc():
+     global _PETSC_IS_INITILIZED
+@@ -1212,7 +1239,7 @@
+             total_p += _sim_tdcs_pair(
+                 mesh, cond, ref_electrode, el_surf, el_c, units, solver_options)
+     else:
+-        with multiprocessing.Pool(processes=n_workers) as pool:
++        with _MP_CONTEXT.Pool(processes=n_workers) as pool:
+             sims = []
+             for el_surf, el_c in zip(electrode_surface_tags[1:], currents[1:]):
+                 sims.append(
+@@ -1363,9 +1390,9 @@
+                 matsimnibs, didt, fn_out, fn_geo, fn_stl)
+         _finalize_global_solver()
+     else:
+-        with multiprocessing.Pool(processes=n_workers,
+-                                  initializer=_set_up_global_solver,
+-                                  initargs=(S,)) as pool:
++        with _MP_CONTEXT.Pool(processes=n_workers,
++                              initializer=_initialize_tms_worker,
++                              initargs=(S,)) as pool:
+             sims = []
+             for matsimnibs, didt, fn_out, fn_geo in zip(
+                     matsimnibs_list, didt_list, output_names, geo_names):
+@@ -1374,6 +1401,9 @@
+                         _run_tms,
+                         (mesh, cond, fn_coil, fields,
+                          matsimnibs, didt, fn_out, fn_geo, fn_stl)))
++            # Propagate exceptions raised by workers to the caller.
++            for s in sims:
++                s.get()
+             pool.close()
+             pool.join()
+ 
+@@ -1381,4 +1411,10 @@
+     global tms_global_solver
+     tms_global_solver = S
+ 
++
++def _initialize_tms_worker(S):
++    _set_up_global_solver(S)
++    Finalize(None, _release_worker_solver, args=(S,), exitpriority=10)
++
++
+ def _run_tms(mesh, cond, fn_coil, fields, matsimnibs, didt, fn_out, fn_geo,
+@@ -1575,8 +1611,10 @@
+     # Run simulations (parallel)
+     else:
+-        # Lock has to be passed through inheritance
+-        S.lock = multiprocessing.Lock()
+-        with multiprocessing.Pool(processes=n_workers,
+-                                  initializer=_set_up_tdcs_global_solver,
+-                                  initargs=(S, n_sims, D, post_pro, cond, field)) as pool:
++        # The lock must use the same multiprocessing context as the pool.
++        S.lock = _MP_CONTEXT.Lock()
++        if post_pro is not None:
++            post_pro = _PicklableCallback(post_pro)
++        with _MP_CONTEXT.Pool(processes=n_workers,
++                              initializer=_set_up_tdcs_global_solver,
++                              initargs=(S, n_sims, D, post_pro, cond, field)) as pool:
+             sims = []
+@@ -1602,5 +1640,6 @@
+     tdcs_global_post_pro = post_pro
+     tdcs_global_cond = cond
+     tdcs_global_field = field
++    Finalize(None, _release_worker_solver, args=(S,), exitpriority=10)
+ 
+ def _run_tdcs_leadfield(i, el_tags, currents, fn_hdf5, dataset):
+@@ -1753,8 +1792,10 @@
+     # Run in parallel
+     else:
+-        # Lock has to be passed through inheritance
+-        S.lock = multiprocessing.Lock()
+-        with multiprocessing.Pool(
++        # The lock must use the same multiprocessing context as the pool.
++        S.lock = _MP_CONTEXT.Lock()
++        if post_pro is not None:
++            post_pro = _PicklableCallback(post_pro)
++        with _MP_CONTEXT.Pool(
+                 processes=n_workers,
+                 initializer=_set_up_tms_many_global_solver,
+                 initargs=(S, fn_coil, n_sims, D, post_pro, cond, field, roi)) as pool:
+@@ -1787,5 +1828,6 @@
+     tms_many_global_cond = cond
+     tms_many_global_field = field
+     tms_many_global_roi = roi
++    Finalize(None, _release_worker_solver, args=(S,), exitpriority=10)
+ 
+ def _run_tms_many_simulations(i, matsimnibs, didt, fn_hdf5, dataset):
+--- a/simnibs/simulation/tests/test_fem.py
++++ b/simnibs/simulation/tests/test_fem.py
+@@ -56,4 +56,24 @@
+     cond.mesh = m
+     return m, cond, dAdt, E_analytical
+ 
++
++def _initialize_mocked_tms_worker(initializer, initargs, mock_result):
++    # Spawned processes do not inherit the parent's unittest.mock patch.
++    coil_lib.set_up_tms = lambda *args, **kwargs: mock_result
++    initializer(*initargs)
++
++
++def _mock_tms_pool(monkeypatch, mock_result):
++    original_pool = fem._MP_CONTEXT.Pool
++
++    def pool(*args, **kwargs):
++        initializer = kwargs['initializer']
++        initargs = kwargs['initargs']
++        kwargs['initializer'] = _initialize_mocked_tms_worker
++        kwargs['initargs'] = (initializer, initargs, mock_result)
++        return original_pool(*args, **kwargs)
++
++    monkeypatch.setattr(fem._MP_CONTEXT, 'Pool', pool)
++
++
+ def rdm(a, b):
+@@ -561,9 +581,10 @@
+     @patch.object(coil_lib, 'set_up_tms')
+-    def test_tms_coil_parallel(self, mock_set_up, tms_sphere):
++    def test_tms_coil_parallel(self, mock_set_up, tms_sphere, monkeypatch):
+         if sys.platform in ['win32', 'darwin']:
+             '''Won't run on windows or MacOS because Mock does not work through multiprocessing '''
+             assert True
+             return
+         m, cond, dAdt, E_analytical = tms_sphere
+         mock_set_up.return_value = dAdt.node_data2elm_data()
++        _mock_tms_pool(monkeypatch, mock_set_up.return_value)
+         matsimnibs = 'MATSIMNIBS'
+@@ -652,10 +673,12 @@
+     @pytest.mark.parametrize('post_pro', [False, True])
+     @pytest.mark.parametrize('n_workers', [1, 2])
+     @patch.object(coil_lib, 'set_up_tms')
+-    def test_many_simulations(self, mock_set_up, n_workers, post_pro, tms_sphere):
++    def test_many_simulations(self, mock_set_up, n_workers, post_pro, tms_sphere, monkeypatch):
+         if sys.platform in ['win32', 'darwin'] and n_workers > 1:
+             ''' Same as above, does not work on windows '''
+             return
+         m, cond, dAdt, E_analytical = tms_sphere
+         mock_set_up.return_value = dAdt.node_data2elm_data()
++        if n_workers > 1:
++            _mock_tms_pool(monkeypatch, mock_set_up.return_value)
+         matsimnibs = np.eye(6)
