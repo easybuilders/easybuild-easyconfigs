@@ -1,0 +1,113 @@
+easyblock = 'CMakeMake'
+
+name = 'CppServer'
+version = '1.0.6.0'
+local_cppcommon_version = '1.0.6.0'
+local_asio_version = '1-38-1'
+local_fmt_version = '12.2.0'
+local_cmakescripts_commit = '24ed6954308bf6614f7e0c87134d2f1695e02b75'
+
+homepage = 'https://github.com/chronoxor/CppServer'
+description = """Ultra fast and low latency asynchronous socket server & client C++ library with support
+ TCP, SSL, UDP, HTTP, HTTPS, WebSocket protocols and 10K connections problem solution."""
+
+toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
+
+sources = [
+    {
+        'source_urls': ['https://github.com/chronoxor/CppServer/archive/refs/tags'],
+        'download_filename': '%(version)s.tar.gz',
+        'filename': SOURCE_TAR_GZ,
+    },
+    {
+        'source_urls': ['https://github.com/chronoxor/CppCommon/archive/refs/tags'],
+        'download_filename': f'{local_cppcommon_version}.tar.gz',
+        'filename': f'CppCommon-{local_cppcommon_version}.tar.gz',
+    },
+    {
+        'source_urls': ['https://github.com/chriskohlhoff/asio/archive/refs/tags'],
+        'filename': f'asio-{local_asio_version}.tar.gz',
+    },
+    {
+        'source_urls': ['https://github.com/fmtlib/fmt/archive/refs/tags'],
+        'download_filename': f'{local_fmt_version}.tar.gz',
+        'filename': f'fmt-{local_fmt_version}.tar.gz',
+    },
+    {
+        'source_urls': ['https://github.com/chronoxor/CppCMakeScripts/archive'],
+        'download_filename': f'{local_cmakescripts_commit}.tar.gz',
+        'filename': f'CppCMakeScripts-{local_cmakescripts_commit[:12]}.tar.gz',
+    },
+]
+checksums = [
+    {'CppServer-1.0.6.0.tar.gz': 'a804880a7c97194a8de9e97ff5ccf638a60b51ad06ca761f8b99a7c724519aab'},
+    {'CppCommon-1.0.6.0.tar.gz': 'f5d4fe015e2dddac36f4c96a4594eb88ac01df0de294c4437492dd3a447c7b9e'},
+    {'asio-1-38-1.tar.gz': '2827b229972be80cdb14e5497962fa393d1adf036b5869e2b9c99f644daadacc'},
+    {'fmt-12.2.0.tar.gz': '8b852bb5aa6e7d8564f9e81394055395dd1d1936d38dfd3a17792a02bebd7af0'},
+    {'CppCMakeScripts-24ed6954308b.tar.gz': '49d32d53c8e7076b48a7b434a08021c00064813350388c36bebabb495b2fd91a'},
+]
+
+builddependencies = [
+    ('binutils', '2.44'),
+    ('CMake', '4.0.3'),
+]
+dependencies = [
+    ('OpenSSL', '3', '', SYSTEM),
+    ('util-linux', '2.41'),  # libuuid
+]
+
+start_dir = 'CppServer-%(version)s'
+
+# assemble the source tree the way the CppServer git submodules would, and drop the
+# benchmark/test/vld modules that are not needed for the library
+local_layout = ' && '.join([
+    "cd %(builddir)s",
+    "mv CppCMakeScripts-%s %%(builddir)s/CppServer-%%(version)s/cmake" % local_cmakescripts_commit,
+    "mv asio-asio-%s %%(builddir)s/CppServer-%%(version)s/modules/asio" % local_asio_version,
+    "mv CppCommon-%s %%(builddir)s/CppServer-%%(version)s/modules/CppCommon" % local_cppcommon_version,
+    "mv fmt-%s %%(builddir)s/CppServer-%%(version)s/modules/CppCommon/modules/fmt" % local_fmt_version,
+    "ln -s ../../cmake %(builddir)s/CppServer-%(version)s/modules/CppCommon/cmake",
+    "sed -i -e '/Catch2/s/^/#/' -e '/CppBenchmark/s/^/#/' -e '/cpp-optparse/s/^/#/' "
+    "%(builddir)s/CppServer-%(version)s/modules/CMakeLists.txt",
+    "sed -i -e '/Catch2/s/^/#/' -e '/CppBenchmark/s/^/#/' -e '/vld/s/^/#/' "
+    "%(builddir)s/CppServer-%(version)s/modules/CppCommon/modules/CMakeLists.txt",
+    # std::array::fill() is not constexpr in C++17 (Scilab compiles against these headers)
+    "sed -i -e 's/constexpr UUID() : _data() { _data.fill(0); }/constexpr UUID() : _data() {}/' "
+    "%(builddir)s/CppServer-%(version)s/modules/CppCommon/include/system/uuid.h",
+    "cd - > /dev/null",
+    "",
+])
+preconfigopts = local_layout
+
+# CPPSERVER_MODULE: library only (no examples, benchmarks, tests, install targets)
+configopts = ' '.join([
+    '-DBUILD_SHARED_LIBS=ON',
+    '-DCPPSERVER_MODULE=ON',
+    '-DCMAKE_DISABLE_FIND_PACKAGE_LibBFD=ON',
+    '-DCMAKE_DISABLE_FIND_PACKAGE_Doxygen=ON',
+    '-DCMAKE_SKIP_BUILD_RPATH=ON',
+])
+
+# no install rules in module mode: install the same layout as Scilab's prerequirements
+install_cmd = ' && '.join([
+    "mkdir -p %(installdir)s/lib %(installdir)s/include/cppserver %(installdir)s/include/cppcommon "
+    "%(installdir)s/include/asio %(installdir)s/include/fmt",
+    "find . -name 'lib*.so' -exec cp -a -t %(installdir)s/lib/ {} +",
+    "cd %(builddir)s/CppServer-%(version)s",
+    "cp -r include/server %(installdir)s/include/cppserver/",
+    "cp -r modules/asio/asio/include/asio modules/asio/asio/include/asio.hpp %(installdir)s/include/asio/",
+    "cp -r modules/CppCommon/include/* %(installdir)s/include/cppcommon/",
+    "cp -r modules/CppCommon/modules/fmt/include/* %(installdir)s/include/fmt/",
+])
+
+sanity_check_paths = {
+    'files': [f'lib/lib{x}.{SHLIB_EXT}' for x in ['asio', 'fmt', 'cppcommon', 'cppserver']] + [
+        'include/cppserver/server/version.h',
+        'include/asio/asio.hpp',
+        'include/cppcommon/system/uuid.h',
+        'include/fmt/fmt/format.h',
+    ],
+    'dirs': [],
+}
+
+moduleclass = 'lib'
