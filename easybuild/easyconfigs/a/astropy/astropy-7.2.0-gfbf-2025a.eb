@@ -23,15 +23,21 @@ dependencies = [
     ('matplotlib', '3.10.3'),
 ]
 
-astropy_license_fix_preinstallopts = (
-    # Work around setuptools pyproject validation for project.license on this stack.
+local_astropy_license_fix_preinstallopts = (
+    # Build-time workaround for setuptools validation on this stack (Python 3.13):
+    # - project.license can fail oneOf validation when both file/text forms are seen;
+    # - project can be rejected when license-files is present.
+    # Keep exactly one accepted form by forcing:
+    #   license = { file = "LICENSE-EASYBUILD.txt" }
+    # and dropping license-files entries before metadata generation.
+    # This only edits the unpacked build tree, not upstream sources.
     "printf 'BSD-3-Clause\\n' > LICENSE-EASYBUILD.txt && "
     "awk 'BEGIN{skip_license=0; skip_license_files=0} "
     "{ "
     "if(skip_license){if($0 ~ /^[[:space:]]*}[[:space:]]*$/){skip_license=0}; next} "
-    "if(skip_license_files){if($0 ~ /\]/){skip_license_files=0}; next} "
-    "if($0 ~ /^[[:space:]]*license-files[[:space:]]*=[[:space:]]*\[/){ "
-    "if($0 !~ /\]/){skip_license_files=1}; next} "
+    "if(skip_license_files){if($0 ~ /\\]/){skip_license_files=0}; next} "
+    "if($0 ~ /^[[:space:]]*license-files[[:space:]]*=[[:space:]]*\\[/){ "
+    "if($0 !~ /\\]/){skip_license_files=1}; next} "
     "if($0 ~ /^[[:space:]]*license-files[[:space:]]*=/){next} "
     "if($0 ~ /^[[:space:]]*license[[:space:]]*=[[:space:]]*\\{/){ "
     "print \"license = { file = \\\"LICENSE-EASYBUILD.txt\\\" }\"; "
@@ -68,7 +74,6 @@ exts_list = [
         # Keep build lightweight for dependency use in downstream packages.
         'runtest': False,
     }),
-
 ]
 
 moduleclass = 'astro'
