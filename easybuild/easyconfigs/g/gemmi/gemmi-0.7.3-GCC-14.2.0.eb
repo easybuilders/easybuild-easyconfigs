@@ -1,0 +1,58 @@
+easyblock = 'CMakePythonPackage'
+
+name = 'gemmi'
+version = '0.7.3'
+
+homepage = 'https://gemmi.readthedocs.io/'
+description = """Gemmi is a library and a set of programs for structural biology,
+macromolecular crystallography, and cryo-EM map and model manipulation."""
+
+toolchain = {'name': 'GCC', 'version': '14.2.0'}
+
+source_urls = [PYPI_SOURCE]
+sources = [SOURCE_TAR_GZ]
+checksums = ['32069b111216aad58a9724640fb23a31309c15a1aaf16164b4c9addc3677fadb']
+
+builddependencies = [
+    ('CMake', '3.31.3'),
+    ('scikit-build-core', '0.11.5'),
+    ('nanobind', '2.7.0'),
+]
+
+dependencies = [
+    ('Python', '3.13.1'),
+    ('zlib', '1.3.1'),
+]
+
+# Install C++ development files so Servalcat does not fetch Gemmi during its build.
+configopts = '-DBUILD_SHARED_LIBS=OFF -DUSE_FORTRAN=OFF'
+
+exts_defaultclass = 'PythonPackage'
+exts_list = [
+    (name, version, {
+        'nosource': True,
+        'installopts': (
+            '--config-settings="cmake.args=-DBUILD_SHARED_LIBS=OFF" '
+            '--config-settings="cmake.args=-DBUILD_GEMMI_PROGRAM=OFF" '
+            '--config-settings="cmake.args=-DINSTALL_DEV_FILES=OFF" '
+            '--config-settings="build-dir=%(builddir)s/pybuild"'
+        ),
+    }),
+]
+
+sanity_pip_check = True
+sanity_check_paths = {
+    'files': [
+        'bin/gemmi',
+        'lib/libgemmi_cpp.a',
+        'include/gemmi/version.hpp',
+        'lib/cmake/gemmi/gemmi-config.cmake',
+    ],
+    'dirs': ['lib/python%(pyshortver)s/site-packages/gemmi'],
+}
+sanity_check_commands = [
+    'gemmi --version',
+    'python -c "import gemmi; assert gemmi.__version__ == \'0.7.3\'"',
+]
+
+moduleclass = 'bio'
