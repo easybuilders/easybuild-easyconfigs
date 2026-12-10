@@ -1,0 +1,80 @@
+easyblock = 'PythonBundle'
+
+name = 'BindCraft2'
+version = '1.0.4'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://github.com/PacesaLab/BindCraft2'
+description = """BindCraft2 (BC2) brings de novo miniproteins,
+scaffolded binders, cyclic peptides and multistate design into one
+workflow."""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+
+builddependencies = [
+    ('hatchling', '1.29.0'),
+    ('poetry', '2.3.4'),
+]
+
+dependencies = [
+    ('CUDA', '13.3.0', '', SYSTEM),
+    ('Python', '3.14.2'),
+    ('SciPy-bundle', '2026.05'),
+    ('matplotlib', '3.10.9'),
+    ('Biopython', '1.87'),
+    ('absl-py', '2.4.0'),
+    ('Biotite', '2.0.0'),
+    ('dm-haiku', '0.0.17', versionsuffix),
+    ('dm-tree', '0.1.10'),
+    ('ml-collections', '1.1.0'),
+    ('Optax', '0.2.9', versionsuffix),
+    ('jax', '0.11.1', versionsuffix),
+    ('py3Dmol', '2.5.5'),
+    ('OpenMM', '8.5.2'),
+]
+
+exts_list = [
+    ('legacy-cgi', '2.6.4', {
+        'modulename': 'cgi',
+        'checksums': ['abb9dfc7835772f7c9317977c63253fd22a7484b5c9bbcdca60a29dcce97c577'],
+    }),
+    ('PDBFixer', '1.12.0', {
+        'github_account': 'openmm',
+        'source_urls': [GITHUB_LOWER_SOURCE],
+        'sources': [{'download_filename': V_VERSION_TAR_GZ, 'filename': '%(name)s-%(version_major_minor)s.tar.gz'}],
+        'checksums': ['a5c0b05dfaf2cdcad3b8ffc9ee1e6a955628aade0dda653da04d4a12ba4fe3ec'],
+    }),
+    ('immutabledict', '4.3.1', {
+        'checksums': ['f844a669106cfdc73f47b1a9da003782fb17dc955a54c80972e0d93d1c63c514'],
+    }),
+    ('toolz', '1.2.0', {
+        'preinstallopts': """sed -ie 's/^dynamic.*version.*$/version = "%(version)s"/' pyproject.toml && """,
+        'checksums': ['9667a038e9d6ecba37995e26cb2f59ec6420b6ad8dd9677de59db9b956b08490'],
+    }),
+    ('chex', '0.1.92', {
+        'checksums': ['fa8beff1124204ae466a6eb13cb91ae3c24322a1c7216946aee93d031e2f1996'],
+    }),
+    ('ColabDesign', '1.1.3', {
+        'github_account': 'sokrypton',
+        'source_urls': [GITHUB_SOURCE],
+        'sources': [{'download_filename': V_VERSION_TAR_GZ, 'filename': '%(name)s-%(version)s.tar.gz'}],
+        'checksums': ['c5d6eceb60cd09d6779362a1b91808df749ad6bb1a38b290ced4336ac62c6950'],
+    }),
+    ('bindcraft', version, {
+        'source_urls': ['https://github.com/PacesaLab/BindCraft2/archive'],
+        'sources': [{'download_filename': V_VERSION_TAR_GZ, 'filename': 'BindCraft2-%(version)s.tar.gz'}],
+        'checksums': ['8359b3a963434674075e2330bce0323dfc0b5557d4342c9493eff4d80f580b56'],
+    }),
+]
+
+sanity_check_paths = {
+    'files': ['bin/bindcraft', 'bin/pdbfixer'],
+    'dirs': ['lib/python%(pyshortver)s/site-packages'],
+}
+
+sanity_check_commands = ["bindcraft --help"]
+
+modloadmsg = """Use af_params_dir to set the path to the AlphaFold2 weights in your advanced settings"""
+
+moduleclass = 'bio'
