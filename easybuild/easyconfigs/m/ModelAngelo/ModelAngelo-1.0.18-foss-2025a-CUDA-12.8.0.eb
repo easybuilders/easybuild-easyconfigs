@@ -1,0 +1,63 @@
+easyblock = 'PythonBundle'
+
+name = 'ModelAngelo'
+version = '1.0.18'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://github.com/3dem/model-angelo'
+description = "Automatic atomic model building program for cryo-EM maps"
+
+toolchain = {'name': 'foss', 'version': '2025a'}
+
+# CUDA variant of the CPU recipe in upstream PR #27615.
+dependencies = [
+    ('CUDA', '12.8.0', '', SYSTEM),
+    ('Python', '3.13.1'),
+    ('SciPy-bundle', '2025.06'),
+    ('tqdm', '4.67.1'),
+    ('matplotlib', '3.10.3', '', ('gfbf', '2025a')),
+    ('Biopython', '1.85'),
+    ('einops', '0.8.1'),
+    ('mrcfile', '1.5.4'),
+    ('PyHMMER', '0.11.3', '', ('gompi', '2025a')),
+    ('PyTorch', '2.9.1', versionsuffix),
+]
+
+exts_list = [
+    ('fair-esm', '1.0.3', {
+        'modulename': 'esm',
+        'checksums': ['a37b5d86ffd5b0668ac594f2aa9665056fde782694eb1534d40f2b3e0b0d68a1'],
+    }),
+    ('loguru', '0.7.3', {
+        'checksums': ['19480589e77d47b8d85b2c827ad95d49bf31b0dcde16593892eb51dd18706eb6'],
+    }),
+    ('model-angelo', version, {
+        'github_account': '3dem',
+        'source_urls': [GITHUB_SOURCE],
+        'sources': [V_VERSION_TAR_GZ],
+        'checksums': ['94f2463df97dbd4911fc77fd09c3c35dfd06e0a28c0e99bf73c5697541fe9fe2'],
+        # Upstream pins numpy<2.0 and pyhmmer==0.7.1; pip check failed with NumPy 2.3.1 on 1.0.16.
+        # These stack-specific overrides are unvalidated for inference; use upstream requirements to remove them.
+        'preinstallopts': (
+            "grep -Fq '\"numpy<2.0\"' setup.py && grep -Fq '\"pyhmmer==0.7.1\"' setup.py && "
+            "sed -i -e 's/\"numpy<2[.]0\"/\"numpy==2.3.1\"/' "
+            "-e 's/\"pyhmmer==0[.]7[.]1\"/\"pyhmmer==0.11.3\"/' setup.py && "
+        ),
+    }),
+]
+
+sanity_check_commands = [
+    'model_angelo --help',
+    "python -s -c \"from importlib.metadata import requires; reqs = requires('model-angelo'); "
+    "assert 'numpy==2.3.1' in reqs; assert 'pyhmmer==0.11.3' in reqs\"",
+    'python -s -c "import numpy as np; import torch; '
+    "assert np.__version__ == '2.3.1'; assert torch.version.cuda == '12.8'; "
+    'np.testing.assert_array_equal(torch.from_numpy(np.array([1., 2.])).numpy(), [1., 2.])"',
+]
+
+modloadmsg = """WARNING: CUDA compatibility build with modified upstream requirements.
+NumPy 2.3.1 and PyHMMER 0.11.3 are outside ModelAngelo 1.0.18's declared requirements.
+GPU inference, numerical compatibility and scientific accuracy have not been validated.
+Validate representative results against an upstream-supported installation before production use."""
+
+moduleclass = 'bio'
