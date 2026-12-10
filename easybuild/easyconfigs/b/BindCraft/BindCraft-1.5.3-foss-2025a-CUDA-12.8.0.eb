@@ -1,0 +1,120 @@
+# Based on upstream BindCraft 1.5.1 (PR #22961), ported to the native 2025a stack.
+easyblock = 'Tarball'
+
+name = 'BindCraft'
+version = '1.5.3'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://github.com/martinpacesa/BindCraft'
+description = """Binder design pipeline using AlphaFold2 backpropagation, ProteinMPNN, and PyRosetta."""
+
+# PyRosetta requires gompi and the numerical stack requires gfbf, so use their common parent foss.
+toolchain = {'name': 'foss', 'version': '2025a'}
+
+
+# Tag v.1.5.3: a234a8d3af9fe3d2724209aa91d930280b72048b. Git avoids truncated release downloads at this site.
+sources = [{
+    'filename': '%(name)s-%(version)s.tar.xz',
+    'git_config': {
+        'url': 'https://github.com/martinpacesa',
+        'repo_name': 'BindCraft',
+        'tag': 'v.%(version)s',
+    },
+}]
+
+checksums = ['da40f784ad9422494e9743ad9c4cf07e91d455499ebee7f4ca6a1ff9e34d1cff']
+
+builddependencies = [
+    ('poetry', '2.1.2'),  # immutabledict source distribution uses poetry-core
+]
+
+
+dependencies = [
+    ('CUDA', '12.8.0', '', SYSTEM),
+    ('Python', '3.13.1'),
+    ('SciPy-bundle', '2025.06'),
+    ('Biopython', '1.85'),
+    ('Seaborn', '0.13.2'),
+    ('tqdm', '4.67.1'),
+    ('FFmpeg', '7.1.1'),
+    ('matplotlib', '3.10.3'),
+    ('PyRosetta', '4.r445'),
+    ('jax', '0.7.0', versionsuffix),
+    ('dm-haiku', '0.0.16', versionsuffix),
+    ('dm-tree', '0.1.10'),
+    ('ml-collections', '1.1.0'),
+    ('Optax', '0.2.5', versionsuffix),
+    ('py3Dmol', '2.5.3'),
+    ('Jupyter-bundle', '20250702'),
+    ('GMP', '6.3.0'),  # bundled DAlphaBall.gcc requires libgmp.so.10
+]
+
+exts_defaultclass = 'PythonPackage'
+exts_default_options = {
+    'source_urls': [PYPI_SOURCE],
+}
+local_colabdesign_commit = '8fd167defd1b0f98e29f00584ff4f3987e6935dc'
+exts_list = [
+    ('immutabledict', '4.2.1', {
+        'checksums': ['d91017248981c72eb66c8ff9834e99c2f53562346f23e7f51e7a5ebcf66a3bcc'],
+    }),
+    # The 2026-10-14 snapshot replaces removed JAX APIs; the v1.1.3 tag predates these fixes.
+    ('colabdesign', '1.1.3', {
+        'source_urls': ['https://github.com/sokrypton/ColabDesign/archive/'],
+        'sources': [{
+            'download_filename': f'{local_colabdesign_commit}.tar.gz',
+            'filename': f'ColabDesign-{local_colabdesign_commit}.tar.gz',
+        }],
+        # Preserve site CUDA/libdevice flags and any explicit Triton setting on import.
+        'preinstallopts': (
+            "sed -i "
+            "-e '/^  os.environ\\[\"XLA_FLAGS\"\\] =/i\\"
+            '  if "--xla_gpu_enable_triton_gemm=" not in os.environ.get("XLA_FLAGS", ""):\' '
+            "-e 's/^  os.environ\\[\"XLA_FLAGS\"\\] = /"
+            '    os.environ["XLA_FLAGS"] = os.environ.get("XLA_FLAGS", "") + " " + /\' '
+            "colabdesign/__init__.py colabdesign/af/__init__.py "
+            "colabdesign/mpnn/__init__.py colabdesign/tr/__init__.py && "
+        ),
+        'checksums': ['994e3394b56c1c56cbc2eb5d98198e43dacd62e6c4828c2651889706a6f9df95'],
+    }),
+]
+
+fix_python_shebang_for = ['bindcraft.py']
+
+postinstallcmds = [
+    'chmod a+x "%(installdir)s/bindcraft.py" "%(installdir)s/functions/dssp" '
+    '"%(installdir)s/functions/DAlphaBall.gcc"',
+]
+
+modextrapaths = {
+    'PATH': '',
+    'PYTHONPATH': '',
+}
+
+sanity_check_paths = { 
+    'files': [
+        'bindcraft.py',
+        'functions/dssp',
+        'functions/DAlphaBall.gcc',
+        'example/PDL1.pdb',
+        'settings_filters/default_filters.json',
+        'settings_advanced/default_4stage_multimer.json',
+    ],
+    'dirs': ['settings_target', 'lib/python%(pyshortver)s/site-packages'],
+}
+
+# Upstream checks for a GPU before --help; use import checks on CPU-only build nodes.
+sanity_check_commands = [
+    'JAX_PLATFORMS=cpu python -s -c "import pyrosetta; '
+    'from colabdesign import mk_afdesign_model, mk_mpnn_model"',
+]
+
+modloadmsg = """
+Set af_params_dir in your advanced settings to the directory containing the AlphaFold2 weights.
+PyRosetta requires an appropriate license; its download may require separate credentials.
+Design runs require an allocated CUDA GPU.
+Pass --filters and --advanced explicitly when running outside the BindCraft installation directory.
+This Python 3.13/NumPy 2 port still requires a representative end-to-end HPC design test.
+"""
+
+moduleclass = 'bio'
