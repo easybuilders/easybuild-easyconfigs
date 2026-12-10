@@ -1,0 +1,83 @@
+easyblock = 'PythonBundle'
+
+name = 'LocScale'
+version = '2.4.1'
+versionsuffix = '-CUDA-12.8.0'
+
+homepage = 'https://cryotud.github.io/locscale/'
+description = """LocScale is an automated map optimisation program performing physics-informed local
+sharpening and/or density modification of cryo-EM maps to improve their interpretability, restraining the
+filter with properties inferred directly from the experimental map (or, in legacy mode, an atomic model).
+
+Note: the requested catalogue entry "LocScale 2.0" refers to the LocScale-2.0 generation/branding of the
+project (see the upstream README); 2.4.1 is the latest release in that generation and is used here because
+LocScale's actual PyPI release 2.0.0 pins ancient, unbuildable dependencies (numpy==1.19.2, tensorflow==2.6.0)
+that cannot be built on this site's Python 3.13 / 2025a stack."""
+
+toolchain = {'name': 'foss', 'version': '2025a'}
+
+builddependencies = [
+    # Servalcat 0.4.126 pins these build requirements; 0.4.142 needs newer versions.
+    ('scikit-build-core', '0.11.5'),
+    ('nanobind', '2.7.0'),
+]
+
+dependencies = [
+    ('CUDA', '12.8.0', '', SYSTEM),
+    ('Python', '3.13.1'),
+    ('SciPy-bundle', '2025.06'),
+    ('PyTorch', '2.9.1', versionsuffix),
+    ('gemmi', '0.7.3'),
+    ('matplotlib', '3.10.3', '', ('gfbf', '2025a')),
+    ('scikit-learn', '1.7.0', '', ('gfbf', '2025a')),
+    ('mrcfile', '1.5.4'),
+    ('tqdm', '4.67.1'),
+    ('PyYAML', '6.0.2'),
+]
+
+exts_list = [
+    ('antlr4-python3-runtime', '4.9.3', {
+        'modulename': 'antlr4',
+        'checksums': ['f224469b4168294902bb1efa80a8bf7855f24c99aef99cbefc1bcd3cce77881b'],
+    }),
+    # servalcat pins omegaconf==2.3.0
+    ('omegaconf', '2.3.0', {
+        'checksums': ['d5d4b6d29955cc50ad50c46dc269bcd92c6e00f5f90d23ab5fee7bfca4ba4cc7'],
+    }),
+    ('pwlf', '2.7.0', {
+        'checksums': ['e72dae1ada907c5c5b7f9d883932e77ecbe612141bbec7785829f4d3481fec15'],
+    }),
+    ('pyfiglet', '1.0.4', {
+        'checksums': ['db9c9940ed1bf3048deff534ed52ff2dafbbc2cd7610b17bb5eca1df6d4278ef'],
+    }),
+    ('loguru', '0.7.3', {
+        'checksums': ['19480589e77d47b8d85b2c827ad95d49bf31b0dcde16593892eb51dd18706eb6'],
+    }),
+    # This release supports scikit-build-core 0.11.5 and pins Gemmi 0.7.3.
+    ('servalcat', '0.4.126', {
+        'checksums': ['240ebe686a05b753f40c73276ea02abf6376b924d3b693a76eb2675e23a06634'],
+        'installopts': (
+            '--config-settings="cmake.define.gemmi_DIR=$EBROOTGEMMI/lib/cmake/gemmi" '
+            '--config-settings="cmake.define.FETCHCONTENT_FULLY_DISCONNECTED=ON"'
+        ),
+    }),
+    # PyPI publishes the source archive with a lowercase distribution name.
+    ('locscale', version, {
+        'source_urls': [PYPI_SOURCE],
+        'sources': [SOURCE_TAR_GZ],
+        'checksums': ['108c6e063125b94bf1cd9b14fd2b890e2be2d8ab26f259395be4faf9555e1d70'],
+        'modulename': 'locscale',
+    }),
+]
+
+# LocScale's reference-based sharpening modes call out to REFMAC5 (part of CCP4/CCP-EM), which is not
+# built by this easyconfig and must be made available on PATH separately.
+
+sanity_check_commands = [
+    'python -c "import locscale"',
+    'python -c "import gemmi, servalcat.ext; assert gemmi.__version__ == \'0.7.3\'"',
+    'servalcat --help',
+    'locscale --help',
+]
+
+moduleclass = 'bio'
