@@ -16,17 +16,31 @@ toolchainopts = {'pic': True, 'extra_cflags': local_extra_flags}
 builddependencies = [
     ('CMake', '3.31.3'),
     ('Python', '3.13.1'),  # required for running the tests
+    ('BLIS', '1.1'),
 ]
 
 dependencies = [
     ('OpenBLAS', '0.3.29'),
-    ('BLIS', '1.1'),
-    ('AOCL-BLAS', '5.0'),
 ]
+
+if ARCH == 'x86_64':
+    builddependencies.append(('AOCL-BLAS', '5.0'))
+
+# Put here for consistentcy with other FlexiBLAS easyconfigs
+# However, note that ROCm 6.4.1 isn't supported on aarch64, so this will never trigger 'in the wild',
+# but keeping it around is harmless and will ensure we don't forget to add it once ROCm does support aarch64
+if ARCH == 'aarch64':
+    builddependencies.append(('NVPL', '25.11', '', SYSTEM))
 
 # note: first listed backend will be used as default by FlexiBLAS,
 # unless otherwise specified via easyconfig parameter flexiblas_default
-local_backends = ['OpenBLAS', 'BLIS', 'AOCL-BLAS']
+local_backends = ['OpenBLAS', 'BLIS']
+
+# imkl supplies its backend via the imkl module, not as a dependency
+if ARCH == 'x86_64':
+    local_backends.extend(['AOCL-BLAS', 'imkl'])
+if ARCH == 'aarch64':
+    local_backends.extend(['NVPL'])
 
 default_component_specs = {'start_dir': '%(namelower)s-%(version)s'}
 sanity_check_all_components = True
