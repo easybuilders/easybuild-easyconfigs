@@ -1,0 +1,51 @@
+name = 'DBCSR'
+version = '2.8.0'
+
+homepage = 'https://cp2k.github.io/dbcsr/'
+description = """DBCSR is a distributed block compressed sparse row matrix library
+ designed for efficient sparse matrix operations."""
+
+toolchain = {'name': 'foss', 'version': '2025b'}
+toolchainopts = {'pic': True, 'openmp': True, 'usempi': True}
+
+source_urls = ['https://github.com/cp2k/dbcsr/releases/download/v%(version)s']
+sources = [SOURCELOWER_TAR_GZ]
+checksums = ['d55e4f052f28d1ed0faeaa07557241439243287a184d1fd27f875c8b9ca6bd96']
+
+builddependencies = [
+    ('CMake', '4.0.3'),
+    ('Python', '3.13.5'),
+]
+
+separate_build_dir = True
+
+offline = True
+
+# Use CMake's BLAS/LAPACK detection modules, which support FlexiBLAS
+preconfigopts = 'rm %(start_dir)s/cmake/Find{BLAS,LAPACK}.cmake && '
+
+configopts = '-DBUILD_SHARED_LIBS=ON '
+configopts += '-DUSE_MPI=ON -DUSE_OPENMP=ON '
+configopts += '-DUSE_SMM=blas -DWITH_EXAMPLES=OFF '
+configopts += '-DBLA_VENDOR=FlexiBLAS '
+configopts += '-DBUILD_TESTING=ON '
+configopts += '-DTEST_MPI_RANKS=2 -DTEST_OMP_THREADS=2 '
+
+runtest = 'test'
+
+sanity_check_paths = {
+    'files': [
+        'lib/libdbcsr.%s' % SHLIB_EXT,
+        'lib/libdbcsr_c.%s' % SHLIB_EXT,
+        'include/dbcsr_api.mod',
+        'include/dbcsr_tensor_api.mod',
+        'include/dbcsr.h',
+        'include/dbcsr_tensor.h',
+        'lib/cmake/dbcsr/DBCSRConfig.cmake',
+        'lib/cmake/dbcsr/DBCSRConfigVersion.cmake',
+        'lib/cmake/dbcsr/DBCSRTargets.cmake',
+    ],
+    'dirs': [],
+}
+
+moduleclass = 'math'
