@@ -1,0 +1,45 @@
+easyblock = 'MakeCp'
+
+name = 'MUSCLE'
+version = '5.3'
+
+homepage = 'https://drive5.com/muscle/'
+description = """MUSCLE is one of the best-performing multiple alignment programs
+ according to published benchmark tests, with accuracy and speed that are consistently
+ better than CLUSTALW. MUSCLE can align hundreds of sequences in seconds. Most users
+ learn everything they need to know about MUSCLE in a few minutes-only a handful of
+ command-line options are needed to perform common alignment tasks."""
+
+toolchain = {'name': 'GCCcore', 'version': '15.2.0'}
+
+github_account = 'rcedgar'
+source_urls = [GITHUB_LOWER_SOURCE]
+sources = [V_VERSION_TAR_GZ]
+patches = ['MUSCLE-5.1.0-add_Aarch64_support.patch']
+checksums = [
+    {'v5.3.tar.gz': '74b22a94e630b16015c2bd9ae83aa2be2c2048d3e41f560b2d4a954725c81968'},
+    {'MUSCLE-5.1.0-add_Aarch64_support.patch': 'aa4c95d8c9dc7205d1d7257f38fce841d49379f87aa88d17df2a1e6ae7ebc9ef'},
+]
+
+builddependencies = [
+    ('binutils', '2.45'),
+    ('vcxproj_make', '20261109'),
+]
+
+start_dir = 'src'
+
+prebuildopts = 'vcxproj_make.py --openmp --nomake && sed -i s/-static// Makefile && '
+# Use build environment defined by EasyBuild
+prebuildopts += "sed -i 's/$(CPPOPTS)/$(CPPOPTS) $(CXXFLAGS) $(CPPFLAGS)/g' Makefile &&"
+buildopts = "CPP=${CXX} CC=${CC}"
+
+files_to_copy = [(['../bin/muscle'], 'bin')]
+
+sanity_check_paths = {
+    'files': ['bin/muscle'],
+    'dirs': [],
+}
+
+sanity_check_commands = ["muscle -h"]
+
+moduleclass = 'bio'
