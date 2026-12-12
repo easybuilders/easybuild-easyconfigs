@@ -1,0 +1,103 @@
+Fix flang giving relational expressions LOGICAL(4) instead of default LOGICAL(8) with -fdefault-integer-8.
+See https://github.com/llvm/llvm-project/issues/101161 and https://github.com/llvm/llvm-project/pull/101234
+
+Hit in EasyBuild: OpenBLAS 0.3.29 with rocm-compilers/19.0.0-ROCm-6.4.1 fails the LAPACK test suite for the
+ILP64 build only (3686 non-numerical failures, in the xPB/xPT/xSG/xPTEQR tests), because the test matrix
+generator DLATMS passes relational expressions (e.g. JR.GT.JKL) as LOGICAL arguments to DLAROT, which then
+reads garbage and generates matrices that are not positive definite.
+
+Fixed upstream in LLVM 20.1.0 and ROCm 7.0.0 (not backported to LLVM 19.x / ROCm 6.4.x),
+so this patch can be dropped for ROCm-LLVM based on ROCm >= 7.0.0.
+
+Backported to ROCm-LLVM 19.0.0 (ROCm 6.4.1) by Caspar van Leeuwen (SURF)
+
+diff --git a/flang/include/flang/Evaluate/expression.h b/flang/include/flang/Evaluate/expression.h
+index 642ddf51168477..3ba46edba717b4 100644
+--- a/flang/include/flang/Evaluate/expression.h
++++ b/flang/include/flang/Evaluate/expression.h
+@@ -660,7 +660,7 @@ extern template class Relational<SomeType>;
+ // Logical expressions of a kind bigger than LogicalResult
+ // do not include Relational<> operations as possibilities,
+ // since the results of Relationals are always LogicalResult
+-// (kind=1).
++// (kind=4).
+ template <int KIND>
+ class Expr<Type<TypeCategory::Logical, KIND>>
+     : public ExpressionBase<Type<TypeCategory::Logical, KIND>> {
+diff --git a/flang/lib/Semantics/expression.cpp b/flang/lib/Semantics/expression.cpp
+index 4413d77fcf2553..0ec96d447c0b9d 100644
+--- a/flang/lib/Semantics/expression.cpp
++++ b/flang/lib/Semantics/expression.cpp
+@@ -3587,8 +3587,12 @@ MaybeExpr RelationHelper(ExpressionAnalyzer &context, RelationalOperator opr,
+         analyzer.IsIntrinsicRelational(opr, *leftType, *rightType)) {
+       analyzer.CheckForNullPointer("as a relational operand");
+       analyzer.CheckForAssumedRank("as a relational operand");
+-      return AsMaybeExpr(Relate(context.GetContextualMessages(), opr,
+-          analyzer.MoveExpr(0), analyzer.MoveExpr(1)));
++      if (auto cmp{Relate(context.GetContextualMessages(), opr,
++              analyzer.MoveExpr(0), analyzer.MoveExpr(1))}) {
++        return AsMaybeExpr(ConvertToKind<TypeCategory::Logical>(
++            context.GetDefaultKind(TypeCategory::Logical),
++            AsExpr(std::move(*cmp))));
++      }
+     } else {
+       return analyzer.TryDefinedOp(opr,
+           leftType && leftType->category() == TypeCategory::Logical &&
+diff --git a/flang/test/Evaluate/logical-args.f90 b/flang/test/Evaluate/logical-args.f90
+index 68ab705550ae3b..04153016e174ee 100644
+--- a/flang/test/Evaluate/logical-args.f90
++++ b/flang/test/Evaluate/logical-args.f90
+@@ -7,7 +7,6 @@ module m
+      subroutine foo4(l)
+        logical(kind=4), intent(in) :: l
+      end subroutine foo4
+-
+      subroutine foo8(l)
+        logical(kind=8), intent(in) :: l
+      end subroutine foo8
+@@ -17,9 +16,16 @@ end module m
+ program main
+   use m
+   integer :: x(10), y
++
+   ! CHECK: CALL foo(.true._4)
+-  ! CHECK-8: CALL foo(logical(.true._4,kind=8))
++  ! CHECK-8: CALL foo(.true._8)
++  call foo(.true.)
++  ! CHECK: CALL foo(.true._4)
++  ! CHECK-8: CALL foo(.true._8)
+   call foo(1 < 2)
++  ! CHECK: CALL foo(x(1_8)>y)
++  ! CHECK-8: CALL foo(logical(x(1_8)>y,kind=8))
++  call foo(x(1) > y)
+   ! CHECK: CALL fooa(x>y)
+   ! CHECK-8: CALL fooa(logical(x>y,kind=8))
+   call fooa(x > y)
+@@ -28,14 +34,18 @@ program main
+   ! CHECK: CALL foo4(.true._4)
+   ! CHECK-8: CALL foo8(.true._8)
+   call foog(.true.)
++  ! CHECK: CALL foo4(.true._4)
++  ! CHECK-8: CALL foo8(.true._8)
++  call foog(1 < 2)
++  ! CHECK: CALL foo4(x(1_8)>y)
++  ! CHECK-8: CALL foo8(logical(x(1_8)>y,kind=8))
++  call foog(x(1) > y)
+ 
+-  contains
+-    subroutine foo(l)
+-      logical :: l
+-    end subroutine foo
+-
+-    subroutine fooa(l)
+-      logical :: l(10)
+-    end subroutine fooa
+-
++ contains
++  subroutine foo(l)
++    logical :: l
++  end subroutine foo
++  subroutine fooa(l)
++    logical :: l(10)
++  end subroutine fooa
+ end program main
