@@ -1,7 +1,13 @@
-Authot: Pavel Tománek (INUITS)
-Fix for setup.py to use EB dependecies CGAL and tbb and not download them before compilation.
-Get rid of code for another platforms.
-Add compilation flags for gcc.
+Use EasyBuild dependencies CGAL, Eigen, TBB, PETSc, GMP and MPFR
+instead of bundled or downloaded dependencies.
+
+Avoid conflicts between bundled MPICH and OpenMPI, and between
+bundled GMP headers and newer Boost versions.
+
+Remove platform-specific code for non-Linux systems.
+Add compilation flags for GCC.
+
+Author: Pavel Tomanek (Inuits/UGent) with help from ChatGPT6.2
 --- setup.py.orig	2024-04-02 18:56:13.015206000 +0200
 +++ setup.py	2024-04-10 12:22:35.495147000 +0200
 @@ -12,7 +12,7 @@
@@ -65,7 +71,7 @@ Add compilation flags for gcc.
  cgal_mesh_macros = [
      ('CGAL_MESH_3_NO_DEPRECATED_SURFACE_INDEX', None),
      ('CGAL_MESH_3_NO_DEPRECATED_C3T3_ITERATORS', None),
-@@ -100,185 +71,76 @@
+@@ -100,185 +71,84 @@
  ]
  
  # Information for eigen library
@@ -238,10 +244,10 @@ Add compilation flags for gcc.
 +petsc_libs = ['petsc']
 +petsc_include = [
 +    np.get_include(),
-+    'simnibs/external/include/linux/petsc'
++    os.path.join(os.environ['EBROOTPETSC'], 'include')
 +]
-+petsc_dirs = ['simnibs/external/lib/linux']
-+petsc_runtime = ['$ORIGIN/../external/lib/linux']
++petsc_dirs = [os.path.join(os.environ['EBROOTPETSC'], 'lib')]
++petsc_runtime = petsc_dirs
 +petsc_extra_link_args = None
 +
 +cgal_libs = ['mpfr', 'gmp', 'z', 'tbb', 'tbbmalloc', 'pthread']
@@ -250,11 +256,19 @@ Add compilation flags for gcc.
 +    CGAL_headers,
 +    eigen_headers,
 +    tbb_headers,
-+    'simnibs/external/include/linux/mpfr',
-+    'simnibs/external/include/linux/gmp'
++    os.path.join(os.environ['EBROOTMPFR'], 'include'),
++    os.path.join(os.environ['EBROOTGMP'], 'include'),
 +]
-+cgal_dirs = ['simnibs/external/lib/linux']
-+cgal_runtime = ['$ORIGIN/../../external/lib/linux']
++cgal_dirs = [
++    os.path.join(os.environ['EBROOTMPFR'], 'lib'),
++    os.path.join(os.environ['EBROOTGMP'], 'lib'),
++    'simnibs/external/lib/linux',
++]
++cgal_runtime = [
++    os.path.join(os.environ['EBROOTMPFR'], 'lib'),
++    os.path.join(os.environ['EBROOTGMP'], 'lib'),
++    '$ORIGIN/../../external/lib/linux',
++]
 +# Add -Os -flto for much smaller binaries
 +cgal_compile_args = [
 +    '-Os', '-flto',
@@ -296,7 +310,7 @@ Add compilation flags for gcc.
  )
  petsc_solver = Extension(
      'simnibs.simulation.petsc_solver',
-@@ -288,7 +150,8 @@
+@@ -288,7 +158,8 @@
      library_dirs=petsc_dirs,
      libraries=petsc_libs,
      runtime_library_dirs=petsc_runtime,
@@ -306,7 +320,7 @@ Add compilation flags for gcc.
  )
  # I separated the CGAL functions into several files for two reasons
  # 1. Reduce memory consumption during compilation in Linux
-@@ -343,57 +206,8 @@
+@@ -343,57 +214,8 @@
      cgal_misc
  ]
  
@@ -366,7 +380,7 @@ Add compilation flags for gcc.
      for l in libs:
          shutil.copy(
              l, f'simnibs/external/lib/{folder_name}',
-@@ -408,13 +222,12 @@
+@@ -408,13 +230,12 @@
  
  class build_ext_(build_ext):
      '''
@@ -381,7 +395,7 @@ Add compilation flags for gcc.
          changed_meshing = (
              newer_group(
                  create_mesh_surf.sources + create_mesh_surf.depends,
-@@ -433,90 +246,49 @@
+@@ -433,90 +254,49 @@
              )
          )
          if self.force or changed_meshing:
