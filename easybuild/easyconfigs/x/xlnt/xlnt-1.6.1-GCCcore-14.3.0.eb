@@ -1,0 +1,38 @@
+easyblock = 'CMakeMake'
+
+name = 'xlnt'
+version = '1.6.1'
+
+homepage = 'https://github.com/xlnt-community/xlnt'
+description = """xlnt is a modern C++ library for manipulating spreadsheets in memory and
+ reading/writing them from/to XLSX files."""
+
+toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
+
+# release tarball includes the git submodules (libstudxml, utfcpp, fmt, fast_float, miniz)
+source_urls = ['https://github.com/xlnt-community/xlnt/releases/download/v%(version)s']
+sources = ['%(name)s-%(version)s_with_submodules.tar.gz']
+checksums = ['93a7ca746acadc08ec1ea3b4368b2c0602007e2c1bac09480a840ae26acfbef8']
+
+# all sources are pre-staged; no FetchContent/ExternalProject downloads during the build
+offline = True
+
+builddependencies = [
+    ('binutils', '2.44'),
+    ('CMake', '4.0.3'),
+]
+
+configopts = '-DTESTS=OFF -DSAMPLES=OFF -DBENCHMARKS=OFF -DPYTHON=OFF -DDOCUMENTATION=OFF '
+
+# xlnt.pc gets the relative CMAKE_INSTALL_*DIR values (e.g. 'includedir=include'): make them prefix-relative
+postinstallcmds = [
+    "sed -i -e 's#^includedir=include#includedir=${prefix}/include#' -e 's#^libdir=lib#libdir=${prefix}/lib#' "
+    "-e 's#^exec_prefix=$#exec_prefix=${prefix}#' %(installdir)s/lib/pkgconfig/xlnt.pc",
+]
+
+sanity_check_paths = {
+    'files': [f'lib/libxlnt.{SHLIB_EXT}', 'include/xlnt/xlnt.hpp', 'lib/pkgconfig/xlnt.pc'],
+    'dirs': [],
+}
+
+moduleclass = 'lib'

@@ -1,0 +1,373 @@
+easyblock = 'ConfigureMake'
+
+name = 'Scilab'
+version = '2027.0.0'
+
+homepage = 'https://www.scilab.org'
+description = """Scilab is a free and open source software for numerical computation providing a powerful
+ computing environment for engineering and scientific applications. It includes the SciNotes editor,
+ the Xcos block-diagram simulator, 2D/3D graphics and the help browser."""
+
+toolchain = {'name': 'foss', 'version': '2025b'}
+toolchainopts = {'pic': True}
+
+local_jcef_rev = 'jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179'
+local_jogl_version = '2.5.0'
+local_javafx_version = '21.0.11'
+
+# Java libraries that are not on Maven Central (Scilab ships its own builds of them) are compiled
+# from the upstream sources as packaged by Debian; JOGL 2.5.0 is only released on jogamp.org.
+# All other JARs are fetched from Maven Central, at the versions listed in
+# scilab/modules/prebuildjava/ivy.xml (test-only JARs such as checkstyle, sikulix, junit are left out).
+local_maven_jars = [
+    # (group path, artifact, version, classifier)
+    ('net/sf/saxon', 'Saxon-HE', '12.4', ''),
+    ('javax/activation', 'activation', '1.1.1', ''),
+    ('avalon-framework', 'avalon-framework', '4.1.4', ''),
+    ('org/apache/xmlgraphics', 'batik-all', '1.17', ''),
+    ('commons-codec', 'commons-codec', '1.15', ''),
+    ('commons-io', 'commons-io', '2.11.0', ''),
+    ('commons-logging', 'commons-logging', '1.1.1', ''),
+    ('org/eclipse/jdt', 'ecj', '3.37.0', ''),
+    ('com/formdev', 'flatlaf', '3.4.1', ''),
+    ('org/apache/pdfbox', 'fontbox', '2.0.27', ''),
+    ('org/apache/xmlgraphics', 'fop', '2.9', ''),
+    ('org/apache/xmlgraphics', 'fop-core', '2.9', ''),
+    ('org/apache/xmlgraphics', 'fop-events', '2.9', ''),
+    ('org/apache/xmlgraphics', 'fop-util', '2.9', ''),
+    ('org/freehep', 'freehep-graphics2d', '2.4', ''),
+    ('org/freehep', 'freehep-graphicsbase', '2.4', ''),
+    ('org/freehep', 'freehep-graphicsio', '2.4', ''),
+    ('org/freehep', 'freehep-graphicsio-emf', '2.4', ''),
+    ('org/freehep', 'freehep-io', '2.2.2', ''),
+    ('com/google/code/gson', 'gson', '2.10.1', ''),
+    ('org/apache/httpcomponents/client5', 'httpclient5', '5.1.3', ''),
+    ('org/apache/httpcomponents/core5', 'httpcore5', '5.1.3', ''),
+    ('com/sun/istack', 'istack-commons-runtime', '4.2.0', ''),
+    ('com/sun/activation', 'jakarta.activation', '2.0.1', ''),
+    ('jakarta/activation', 'jakarta.activation-api', '2.1.3', ''),
+    ('org/openjfx', 'javafx-base', local_javafx_version, 'linux'),
+    ('org/openjfx', 'javafx-graphics', local_javafx_version, 'linux'),
+    ('org/openjfx', 'javafx-swing', local_javafx_version, 'linux'),
+    ('javax/activation', 'javax.activation-api', '1.2.0', ''),
+    ('javax/annotation', 'javax.annotation-api', '1.3.2', ''),
+    ('javax/xml/bind', 'jaxb-api', '2.3.1', ''),
+    ('com/sun/xml/bind', 'jaxb-impl', '2.3.1', ''),
+    ('org/glassfish/jaxb', 'jaxb-runtime', '2.3.1', ''),
+    ('me/friwi', 'jcef-api', local_jcef_rev, ''),
+    ('de/rototor/jeuclid', 'jeuclid-core', '3.1.14', ''),
+    ('com/jgoodies', 'jgoodies-looks', '2.7.0', ''),
+    ('org/scilab/forge', 'jlatexmath', '1.0.7', ''),
+    ('org/scilab/forge', 'jlatexmath-font-cyrillic', '1.0.7', ''),
+    ('org/scilab/forge', 'jlatexmath-font-greek', '1.0.7', ''),
+    ('org/scilab/forge', 'jlatexmath-fop', '1.0.7', ''),
+    ('org/apache/lucene', 'lucene-analysis-common', '9.10.0', ''),
+    ('org/apache/lucene', 'lucene-core', '9.10.0', ''),
+    ('org/apache/lucene', 'lucene-queryparser', '9.10.0', ''),
+    ('skinlf', 'skinlf', '1.2.3', ''),
+    ('org/slf4j', 'slf4j-api', '1.7.25', ''),
+    ('xml-apis', 'xml-apis', '1.4.01', ''),
+    ('xml-apis', 'xml-apis-ext', '1.3.04', ''),
+    ('org/apache/xmlgraphics', 'xmlgraphics-commons', '2.9', ''),
+    ('org/xmlresolver', 'xmlresolver', '6.0.4', ''),
+]
+# native libraries, unpacked into lib/thirdparty (not put on the class path)
+local_maven_natives = [
+    ('me/friwi', 'jcef-natives-linux-amd64', local_jcef_rev, ''),
+]
+# web assets used by SciNotes (Monaco editor) and the help browser, from the npm registry
+local_npm_assets = [
+    # (target dir in thirdparty/web, npm package path, version)
+    ('dompurify', 'dompurify/-/dompurify', '3.4.16'),
+    ('highlightjs', '@highlightjs/cdn-assets/-/cdn-assets', '11.12.0'),
+    ('jquery', 'jquery/-/jquery', '3.7.1'),
+    ('marked', 'marked/-/marked', '18.0.14'),
+    ('mathjax', 'mathjax/-/mathjax', '3.2.2'),
+    ('monaco-editor', 'monaco-editor/-/monaco-editor', '0.55.1'),
+]
+
+sources = [
+    {
+        'source_urls': ['https://gitlab.com/scilab/scilab/-/archive/%(version)s'],
+        'filename': SOURCELOWER_TAR_GZ,
+    },
+    {
+        'source_urls': ['https://deb.debian.org/debian/pool/main/libj/libjgraphx-java'],
+        'filename': 'libjgraphx-java_2.1.0.7.orig.tar.gz',
+    },
+    {
+        'source_urls': ['https://deb.debian.org/debian/pool/main/libf/libflexdock-java'],
+        'filename': 'libflexdock-java_1.2.5.orig.tar.xz',
+    },
+    {
+        'source_urls': ['https://deb.debian.org/debian/pool/main/libj/libjrosetta-java'],
+        'filename': 'libjrosetta-java_1.0.4.orig.tar.bz2',
+    },
+] + [
+    {
+        'source_urls': [f'https://jogamp.org/deployment/v{local_jogl_version}/jar'],
+        'download_filename': f'{a}{c}.jar',
+        'filename': f'{a}-{local_jogl_version}{c}.jar',
+        'extract_cmd': 'mkdir -p jars && cp %s jars/',
+    } for a in ['jogl-all', 'gluegen-rt'] for c in ['', '-natives-linux-amd64']
+] + [
+    {
+        'source_urls': [f'https://repo1.maven.org/maven2/{g}/{a}/{v}'],
+        'filename': f'{a}-{v}' + (f'-{c}' if c else '') + '.jar',
+        'extract_cmd': 'mkdir -p jars && cp %s jars/',
+    } for (g, a, v, c) in local_maven_jars + local_maven_natives
+] + [
+    {
+        'source_urls': [f'https://registry.npmjs.org/{p.rsplit("/", 1)[0]}'],
+        'download_filename': f'{p.rsplit("/", 1)[1]}-{v}.tgz',
+        'filename': f'{d}-{v}.tgz',
+        'extract_cmd': f'mkdir -p npm/{d} && tar xzf %s -C npm/{d} --strip-components=1',
+    } for (d, p, v) in local_npm_assets
+]
+patches = ['Scilab-2027.0.0_tcl-tk-9.patch']
+checksums = [
+    {'scilab-2027.0.0.tar.gz': '93e37b827544e039f372a7abdcef2728ffc9186c14236f58076a4b115df000f1'},
+    {'libjgraphx-java_2.1.0.7.orig.tar.gz': 'ecda9422f77314f796f41c73a758d0b5168b28cca5f45950969143d4e0900a36'},
+    {'libflexdock-java_1.2.5.orig.tar.xz': 'e1b489c357a8a4cd4fc213b9d5ea306b4aabf75231cd7e4cf71ce0a500f2bbf8'},
+    {'libjrosetta-java_1.0.4.orig.tar.bz2': '57e214b3788520b0c9718e817a7277e732a90de25f78a7eb044595bb6b4b4fce'},
+    {'jogl-all-2.5.0.jar': '245717cceabca264a210a899f8839d47bd127f50f80892ead2277dd89cbcd301'},
+    {'jogl-all-2.5.0-natives-linux-amd64.jar': 'e97850f290d8e44ba07fa0500d7a071ff444209099f0372df3dba707cba3ddc1'},
+    {'gluegen-rt-2.5.0.jar': '3620c18536a8671fcb1c595d7448e9d31226b824117af6a4c6d45c657f4dabe3'},
+    {'gluegen-rt-2.5.0-natives-linux-amd64.jar': '6d998d0c1f04f103894b769049086124505063cea86a82896194bb53c88b040a'},
+    {'Saxon-HE-12.4.jar': '575f8b696e3b6f9aa7a3bf01611b8bf1b84576b55ce29bc16656a53a147ef441'},
+    {'activation-1.1.1.jar': 'ae475120e9fcd99b4b00b38329bd61cdc5eb754eee03fe66c01f50e137724f99'},
+    {'avalon-framework-4.1.4.jar': '7ad3edd74488692043699e6df3bc90dbe039c797590e5be0ef5fdfb61562c1de'},
+    {'batik-all-1.17.jar': '174b616d93ea4dab9a6d0c23c1ab5f146123c0ee2534087931607f9ee1253191'},
+    {'commons-codec-1.15.jar': 'b3e9f6d63a790109bf0d056611fbed1cf69055826defeb9894a71369d246ed63'},
+    {'commons-io-2.11.0.jar': '961b2f6d87dbacc5d54abf45ab7a6e2495f89b75598962d8c723cea9bc210908'},
+    {'commons-logging-1.1.1.jar': 'ce6f913cad1f0db3aad70186d65c5bc7ffcc9a99e3fe8e0b137312819f7c362f'},
+    {'ecj-3.37.0.jar': 'cde026ff966b48b5e5f148b6f041ceff3cf4f85cf75155f4ec0f40e4ee14b545'},
+    {'flatlaf-3.4.1.jar': '8b4bbd34727f80e74555b2be3d8dcb994434654986c64f4298162247a9d35ffc'},
+    {'fontbox-2.0.27.jar': 'dc7429868aaf3d313c524b9aab846a405e89ca4927f35762ca4d1a60bce1d7f4'},
+    {'fop-2.9.jar': '5bb475ee278cc3adc1c1b322febeae781dad20f5da4ab391723b3980f3903d46'},
+    {'fop-core-2.9.jar': '1baa3ff38b966cbfbb1577045cdb0c39da2ef39ef337f482642f89c32e84ed0c'},
+    {'fop-events-2.9.jar': 'e1d741336a7aab7cfd7f0613c703dec0e931cb1fe0b77380a9748cf445f5ceb6'},
+    {'fop-util-2.9.jar': '7c9cf03e1e3c2af4794312256070829e13f2451bb64c972993c60597993d043f'},
+    {'freehep-graphics2d-2.4.jar': '29e77eafec23aa272c9f2bce91fa0a831d9437f296f981dc6e960e066311f870'},
+    {'freehep-graphicsbase-2.4.jar': 'd3054b9d5e1534ef3a8f189b0cae2d3c85ad51d2f15a6c61ce8a576c1c647713'},
+    {'freehep-graphicsio-2.4.jar': 'f5f884c795d4e4175dd05851125a668054627eb5d6facc9b343b31f14bef4a5c'},
+    {'freehep-graphicsio-emf-2.4.jar': '6f29bd1b6ed1445cc407bbd98bb3530f89704f5877bf2ffd60117c7b1afd918e'},
+    {'freehep-io-2.2.2.jar': '4c19342a6e7def81f59fb1f13f34c6b25c49c9903404de913f6e06f1f7233911'},
+    {'gson-2.10.1.jar': '4241c14a7727c34feea6507ec801318a3d4a90f070e4525681079fb94ee4c593'},
+    {'httpclient5-5.1.3.jar': '28c759254f4e35319e078bb6ffea75676608dc12cb243b24fb3c8732522977fe'},
+    {'httpcore5-5.1.3.jar': 'f2bf2f2c7772169c9e30699719667ad30f9b46c4e9d7841907deb2d12d9923fe'},
+    {'istack-commons-runtime-4.2.0.jar': '21025b7a096ef93f74de659c1be5990fa0c24e59a0f98a706e392e7088725ff6'},
+    {'jakarta.activation-2.0.1.jar': 'b9e24b7dd6e07495562ea96531be3130c96dba4d78e1dfd88adbbdebf4332871'},
+    {'jakarta.activation-api-2.1.3.jar': '01b176d718a169263e78290691fc479977186bcc6b333487325084d6586f4627'},
+    {'javafx-base-21.0.11-linux.jar': '80fec582d54d09d4580af9430230e9b8e24eef385c967c3019cc207e08e05c34'},
+    {'javafx-graphics-21.0.11-linux.jar': 'a8d10c8f587c5d1248f36050a3df0626b440f8295c5ca2e2820606af213ee7c4'},
+    {'javafx-swing-21.0.11-linux.jar': 'f41725b83db80df222374f65415ae8567c061eab94073d5fc0540fc00ad67494'},
+    {'javax.activation-api-1.2.0.jar': '43fdef0b5b6ceb31b0424b208b930c74ab58fac2ceeb7b3f6fd3aeb8b5ca4393'},
+    {'javax.annotation-api-1.3.2.jar': 'e04ba5195bcd555dc95650f7cc614d151e4bcd52d29a10b8aa2197f3ab89ab9b'},
+    {'jaxb-api-2.3.1.jar': '88b955a0df57880a26a74708bc34f74dcaf8ebf4e78843a28b50eae945732b06'},
+    {'jaxb-impl-2.3.1.jar': 'e6c9e0f1830fd5f7c30c25ecf5e2046c5668b06d304add89d2f027d5072297d0'},
+    {'jaxb-runtime-2.3.1.jar': '45fecfa5c8217ce1f3652ab95179790ec8cc0dec0384bca51cbeb94a293d9f2f'},
+    {'jcef-api-jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179.jar':
+     'b0271c8817cbdeb9e2e41420804d62e21c94acdf3b4d6072577fb19d546a4b08'},
+    {'jeuclid-core-3.1.14.jar': 'c2ffd5efc45914c3b92c2b061daa63e17fd8260ee018634d4e541d1480b9e6f6'},
+    {'jgoodies-looks-2.7.0.jar': 'd7dfb4d041c28eae836aa0910c91c1b95b29c28e833200d2ef6d311fa66b4c6d'},
+    {'jlatexmath-1.0.7.jar': '6d04c3843fc98d2eea9ba4cff0be7b80540ca75c5a4e0b3463fd1219c48cc65d'},
+    {'jlatexmath-font-cyrillic-1.0.7.jar': '1a0150e4be64db88c250dff41f593349f55f0c9cfdb8e39433f15ba73ecd21b8'},
+    {'jlatexmath-font-greek-1.0.7.jar': 'cddc7e7e6f3e7ff0434c8a4805eadc3e9dc80457d582d19c3699e6aaee8f6af2'},
+    {'jlatexmath-fop-1.0.7.jar': 'cd3302fd0d7f17d44b82555f87689846e0bb70814f0639aae3b976dfac145496'},
+    {'lucene-analysis-common-9.10.0.jar': 'bce8613f0de93d86e5b7567eba551be4af8073739b0bd9a9bd7a4225cfdc424d'},
+    {'lucene-core-9.10.0.jar': 'afc1ad402b2584a7c1c7ce928d8bb46cbb800f5c66cee8aa86b7481ab17fb0b5'},
+    {'lucene-queryparser-9.10.0.jar': 'e2f0e51599b6daf65c42b850ef1b39b617d794b6176ac81d3ff8597211cbec88'},
+    {'skinlf-1.2.3.jar': 'f29459434f90438e8f62f6c96c7e5c62f13ec375dcd282507d6154e2b9a580ba'},
+    {'slf4j-api-1.7.25.jar': '18c4a0095d5c1da6b817592e767bb23d29dd2f560ad74df75ff3961dbde25b79'},
+    {'xml-apis-1.4.01.jar': 'a840968176645684bb01aed376e067ab39614885f9eee44abe35a5f20ebe7fad'},
+    {'xml-apis-ext-1.3.04.jar': 'd0b4887dc34d57de49074a58affad439a013d0baffa1a8034f8ef2a5ea191646'},
+    {'xmlgraphics-commons-2.9.jar': '2ebd333ab2a624514793c336e3af086608673286fe37ba1e639e0ac3e1b58be2'},
+    {'xmlresolver-6.0.4.jar': '0011e478a6ecaabaf4f8fa5637cddc5e772d7bfdc2cb4a6863209110ead9378c'},
+    {'jcef-natives-linux-amd64-jcef-d3de827+cef-146.0.10+g8219561+chromium-146.0.7680.179.jar':
+     'b089370c3bf8f853183ec822817e1b58348d90d1236bb6a26e921f513449dac2'},
+    {'dompurify-3.4.16.tgz': 'd288ced25e6bda3e5fc76d1fc9bca899260cf886e005e84f232e686ada57f1b4'},
+    {'highlightjs-11.12.0.tgz': 'b8a006d30f45afe783072569f3d69c5b60c0e7b9ca28cd474e12f2584e2a3bd9'},
+    {'jquery-3.7.1.tgz': '68a9f787516da47c680e09c187bcbac4536b6f85d90eb882844e12919e583f53'},
+    {'marked-18.0.14.tgz': 'f74bd78902b6e83c4c488d6ea979c15619a11dbd0d8e21f4246bdd357c19c091'},
+    {'mathjax-3.2.2.tgz': '1b9c0a1c44df864e915690558e72adb9cc5203360daefd385084ced3b6c64c09'},
+    {'monaco-editor-0.55.1.tgz': 'eec3721fb6b1dc5a0bd1a73e38a5eb5d0c3791af684f7d2571efb90ad8634871'},
+    {'Scilab-2027.0.0_tcl-tk-9.patch': '0bbe84691880825073dfaf8dc5d13cab2d98ad8f2492bb325ff7b1ff3ef4f88a'},
+]
+
+builddependencies = [
+    ('pkgconf', '2.4.3'),
+    ('Autotools', '20250527'),
+    ('Bison', '3.8.2'),
+    ('flex', '2.6.4'),
+    ('gettext', '0.25'),
+    ('ant', '1.10.17', '-Java-%(javaver)s', SYSTEM),
+    ('RapidJSON', '1.1.0-20250205'),
+]
+dependencies = [
+    ('Java', '25', '', SYSTEM),  # same Java as the 2025b IMAS-Java module (imas.jar is Java 25 bytecode)
+    ('ncurses', '6.5'),
+    ('zlib', '1.3.1'),
+    ('XZ', '5.8.1'),
+    ('zstd', '1.5.7'),
+    ('libxml2', '2.14.3'),
+    ('libxslt', '1.1.43'),
+    ('PCRE2', '10.45'),
+    ('cURL', '8.14.1'),
+    ('OpenSSL', '3', '', SYSTEM),
+    ('libarchive', '3.8.1'),
+    ('HDF5', '1.14.6'),
+    ('MATIO', '1.5.28'),
+    ('arpack-ng', '3.9.1'),
+    ('SuiteSparse', '7.11.0'),
+    ('Arrow', '22.0.0'),
+    ('xlnt', '1.6.1'),
+    ('CppServer', '1.0.6.0'),
+    ('X11', '20250608'),
+    ('OpenGL', '2025.09'),
+    ('GTK3', '3.24.43'),  # for JavaFX (libglassgtk3) and JCEF
+    ('NSS', '3.114'),  # for JCEF
+    ('Tcl', '9.0.1'),
+    ('Tk', '9.0.1'),
+    ('Eigen', '3.4.0'),
+]
+
+start_dir = 'scilab'
+
+# Stage the Java third-party components where Scilab's configure looks for them:
+# JARs in scilab/thirdparty/, JNI libraries in scilab/lib/thirdparty/, web assets in scilab/thirdparty/web/
+local_prep = [
+    'export SCI_TP=%(builddir)s/scilab-%(version)s/scilab/thirdparty',
+    'export SCI_LTP=%(builddir)s/scilab-%(version)s/scilab/lib/thirdparty',
+    'export JB=%(builddir)s/javabuild',
+    'mkdir -p $SCI_TP/web $SCI_LTP/jcef $JB/jgraphx $JB/flexdock $JB/jrosetta-api $JB/jrosetta-engine',
+    'cd %(builddir)s',
+    # jgraphx
+    "javac -nowarn --release 11 -encoding UTF-8 -d $JB/jgraphx $(find libjgraphx-java-2.1.0.7/src -name '*.java')",
+    "(cd libjgraphx-java-2.1.0.7/src && find . -type f ! -name '*.java' -exec cp --parents -t $JB/jgraphx {} +)",
+    'jar cf $SCI_TP/jgraphx-2.1.0.7.jar -C $JB/jgraphx .',
+    # flexdock
+    'javac -nowarn --release 11 -encoding UTF-8 -cp jars/skinlf-1.2.3.jar:jars/jgoodies-looks-2.7.0.jar '
+    '-d $JB/flexdock $(find libflexdock-java-1.2.5/src/java/{core,view,plaf,perspective,drag,dockbar} '
+    "-name '*.java')",
+    'cp -r libflexdock-java-1.2.5/resources/core/. libflexdock-java-1.2.5/resources/plaf/. $JB/flexdock/',
+    'rm -f $JB/flexdock/org/flexdock/util/dev-props.properties',
+    'jar cf $SCI_TP/flexdock-1.2.5.jar -C $JB/flexdock .',
+    # jrosetta
+    'export JRM=jrosetta-1.0.4/modules',
+    'javac -nowarn --release 11 -encoding UTF-8 -d $JB/jrosetta-api '
+    "$(find $JRM/jrosetta-api/src/main/java -name '*.java')",
+    'cp -r $JRM/jrosetta-api/src/main/resources/. $JB/jrosetta-api/',
+    'jar cf $SCI_TP/jrosetta-API-1.0.4.jar -C $JB/jrosetta-api .',
+    'javac -nowarn --release 11 -encoding UTF-8 -cp $SCI_TP/jrosetta-API-1.0.4.jar -d $JB/jrosetta-engine '
+    "$(find $JRM/jrosetta-engine/src/main/java -name '*.java')",
+    'cp -r $JRM/jrosetta-engine/src/main/resources/. $JB/jrosetta-engine/',
+    'jar cf $SCI_TP/jrosetta-engine-1.0.4.jar -C $JB/jrosetta-engine .',
+    # pure-Java JARs (names as in Scilab's binary distribution)
+    'cp ' + ' '.join(f'jars/{a}-{v}.jar' for (g, a, v, c) in local_maven_jars if not c and a != 'jcef-api') +
+    ' $SCI_TP/',
+    f'cp jars/jcef-api-{local_jcef_rev}.jar $SCI_TP/jcef-146.0.10.jar',
+    f'for x in base graphics swing; do cp jars/javafx-$x-{local_javafx_version}-linux.jar '
+    f'$SCI_TP/javafx-$x-{local_javafx_version}.jar; done',
+    f'cp jars/jogl-all-{local_jogl_version}.jar jars/gluegen-rt-{local_jogl_version}.jar $SCI_TP/',
+    # JNI libraries
+    f'(cd $SCI_LTP && jar xf %(builddir)s/jars/javafx-graphics-{local_javafx_version}-linux.jar '
+    f'$(jar tf %(builddir)s/jars/javafx-graphics-{local_javafx_version}-linux.jar | grep "\\.so$"))',
+    f'for x in jogl-all gluegen-rt; do (cd $JB && jar xf %(builddir)s/jars/$x-{local_jogl_version}'
+    '-natives-linux-amd64.jar natives/linux-amd64); done',
+    'cp $JB/natives/linux-amd64/*.so $SCI_LTP/',
+    f'(cd $SCI_LTP/jcef && jar xf %(builddir)s/jars/jcef-natives-linux-amd64-{local_jcef_rev}.jar '
+    f'jcef-natives-linux-amd64-{local_jcef_rev}.tar.gz && tar xzf jcef-natives-linux-amd64-*.tar.gz '
+    '&& rm jcef-natives-linux-amd64-*.tar.gz)',
+    # web assets
+    'mkdir -p $SCI_TP/web/{dompurify,highlightjs,jquery,marked,mathjax,monaco-editor}',
+    'cp npm/dompurify/dist/purify.min.js npm/dompurify/LICENSE* $SCI_TP/web/dompurify/',
+    'cp npm/highlightjs/highlight.min.js npm/highlightjs/LICENSE* $SCI_TP/web/highlightjs/',
+    'cp npm/jquery/dist/jquery.min.js npm/jquery/dist/jquery.min.map npm/jquery/LICENSE* $SCI_TP/web/jquery/',
+    'cp npm/marked/lib/marked.umd.js npm/marked/LICENSE* $SCI_TP/web/marked/',
+    'cp npm/mathjax/es5/tex-mml-svg.js npm/mathjax/LICENSE* $SCI_TP/web/mathjax/',
+    'cp -r npm/monaco-editor/min/vs npm/monaco-editor/LICENSE* $SCI_TP/web/monaco-editor/',
+] + [f'echo {v} > $SCI_TP/web/{d}/version.txt' for (d, p, v) in local_npm_assets] + [
+    'cd %(builddir)s/scilab-%(version)s/scilab',
+    # release version string, as set by upstream's CI (the tag archive says 'scilab-branch-2027.0')
+    "sed -i -e 's/SCI_VERSION_STRING .*/SCI_VERSION_STRING \"scilab-%(version)s\"/' "
+    "-e 's/SCI_VERSION_WIDE_STRING .*/SCI_VERSION_WIDE_STRING L\"scilab-%(version)s\"/' "
+    'modules/core/includes/version.h.in',
+    'echo SCIVERSION=scilab-%(version)s > Version.incl',
+    # Tcl 9 reads scripts as strict UTF-8; this one is ISO-8859-1 (degree signs)
+    'iconv -f ISO-8859-1 -t UTF-8 modules/graphics/tcl/ged/Axes.tcl > Axes.tcl.utf8 '
+    '&& mv Axes.tcl.utf8 modules/graphics/tcl/ged/Axes.tcl',
+    # configure asks for Eigen >= 5.0.1, but the code builds with Eigen 3.4 (Eigen::Index, InnerIterator)
+    "sed -i 's/EIGEN_VERSION_AT_LEAST(5,0,1)/EIGEN_VERSION_AT_LEAST(3,4,0)/' configure",
+    'export BLAS_LIBS="$LIBBLAS" LAPACK_LIBS="$LIBLAPACK"',
+    '',
+]
+preconfigopts = ' && '.join(local_prep)
+
+configopts = ' '.join([
+    '--with-jdk=$JAVA_HOME',
+    '--with-ant=$EBROOTANT',
+    '--with-hdf5-include=$EBROOTHDF5/include --with-hdf5-library=$EBROOTHDF5/lib',
+    '--with-fftw-include=$EBROOTFFTW/include --with-fftw-library=$EBROOTFFTW/lib',
+    '--with-eigen-include=$EBROOTEIGEN/include',
+    '--with-umfpack-include=$EBROOTSUITESPARSE/include --with-umfpack-library=$EBROOTSUITESPARSE/lib',
+    '--with-klu-include=$EBROOTSUITESPARSE/include --with-klu-library=$EBROOTSUITESPARSE/lib',
+    '--with-arpack-library=$EBROOTARPACKMINNG/lib',
+    '--with-matio-include=$EBROOTMATIO/include --with-matio-library=$EBROOTMATIO/lib',
+    '--with-libarchive-include=$EBROOTLIBARCHIVE/include --with-libarchive-library=$EBROOTLIBARCHIVE/lib',
+    '--with-libxml2=$EBROOTLIBXML2',
+    '--with-curl=$EBROOTCURL',
+    '--with-cppserver=$EBROOTCPPSERVER/include',
+    '--with-tcl-library=$EBROOTTCL/lib --with-tcl-include=$EBROOTTCL/include',
+    '--with-tk-library=$EBROOTTK/lib --with-tk-include=$EBROOTTK/include',
+    '--without-modelica',  # needs OCaml with the num library
+    '--disable-static-system-lib',
+    '--disable-ccache',
+])
+
+# help needs the binaries built by 'all' (as in upstream's CI): do not run in parallel with it
+buildopts = 'all && make help'
+
+postinstallcmds = [
+    # Java third parties, referenced from etc/classpath.xml and etc/librarypath.xml
+    'cp -a %(builddir)s/scilab-%(version)s/scilab/thirdparty %(installdir)s/',
+    'mkdir -p %(installdir)s/lib/thirdparty',
+    'cp -a %(builddir)s/scilab-%(version)s/scilab/lib/thirdparty/. %(installdir)s/lib/thirdparty/',
+    "sed -i 's#%(builddir)s/scilab-%(version)s/scilab/#$SCILAB/../../#g' "
+    '%(installdir)s/share/scilab/etc/classpath.xml',
+    # Java >= 24 warns at every start about System.loadLibrary from unnamed modules: allow it explicitly
+    "sed -i 's#<option value=\"-Xshare:off\"/>#&\\n    <option value=\"--enable-native-access=ALL-UNNAMED\"/>#' "
+    "%(installdir)s/share/scilab/etc/jvm_options.xml",
+    # site hook: load the toolboxes listed in $SCILAB_TOOLBOXES (colon-separated directories that hold a
+    # loader.sce), so that a toolbox module only has to prepend its directory to that variable.
+    # It must run at top level (a loader executed inside a function would only define local libraries).
+    "printf '%s\\n' '// Load the toolboxes listed in $SCILAB_TOOLBOXES (added by EasyBuild)' "
+    "'%tbx = strsplit(getenv(\"SCILAB_TOOLBOXES\", \"\"), \":\");' "
+    "'for %k = 1:size(%tbx, \"*\")' "
+    "'    if %tbx(%k) <> \"\" & isfile(%tbx(%k) + \"/loader.sce\") then' "
+    "'        exec(%tbx(%k) + \"/loader.sce\", -1);' "
+    "'    end' "
+    "'end' "
+    "'clear %tbx %k;' > %(installdir)s/share/scilab/etc/toolboxes_from_env.sce",
+    "sed -i '/^clear loadContrib;/a exec(SCI + \"/etc/toolboxes_from_env.sce\", -1);' "
+    "%(installdir)s/share/scilab/etc/scilab.start",
+]
+
+sanity_check_paths = {
+    'files': ['bin/scilab', 'bin/scilab-cli', 'bin/scilab-adv-cli', 'bin/scinotes', 'bin/xcos',
+              f'lib/scilab/libscilab.{SHLIB_EXT}', 'share/scilab/etc/classpath.xml',
+              'thirdparty/jogl-all-2.5.0.jar', 'lib/thirdparty/libjogl_desktop.so',
+              'lib/thirdparty/jcef/libjcef.so'],
+    'dirs': ['share/scilab/modules', 'include/scilab', 'thirdparty/web/monaco-editor/vs'],
+}
+
+sanity_check_commands = [
+    "scilab-cli -nb -quit -e 'assert_checkequal(getversion(), \"scilab-%(version)s\"); exit(0)'",
+    "scilab-cli -nb -quit -e 'A = rand(50, 50); assert_checktrue(norm(A * inv(A) - eye(A)) < 1e-8); exit(0)'",
+    # starts the JVM (Java/Scilab interface). Unset DISPLAY: eb --job passes on the submitting session's DISPLAY,
+    # which compute nodes cannot open, and scilab-adv-cli then tries to start the Swing desktop. Tk only warns.
+    "env -u DISPLAY scilab-adv-cli -nb -quit "
+    "-e 'jimport java.lang.System; disp(System.getProperty(\"java.version\")); exit(0)'",
+]
+
+moduleclass = 'math'
