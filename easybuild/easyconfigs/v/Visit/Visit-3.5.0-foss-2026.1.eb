@@ -1,0 +1,82 @@
+easyblock = 'CMakeMake'
+
+name = 'Visit'
+version = '3.5.0'
+
+homepage = 'https://github.com/visit-dav/visit'
+description = """
+VisIt is an Open Source, interactive, scalable, visualization, animation
+and analysis tool. From Unix, Windows or Mac workstations, users can
+interactively visualize and analyze data ranging in scale from small
+(<10 core) desktop-sized projects to large (>10^5 core) leadership-class
+computing facility simulation campaigns. Users can quickly generate
+visualizations, animate them through time, manipulate them with a
+variety of operators and mathematical expressions, and save the
+resulting images and animations for presentations. VisIt contains a rich
+set of visualization features to enable users to view a wide variety of
+data including scalar and vector fields defined on two- and
+three-dimensional (2D and 3D) structured, adaptive and unstructured
+meshes. Owing to its customizable plugin design, VisIt is capable of
+visualizing data from over 120 different scientific data formats.
+"""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+source_urls = ['https://github.com/visit-dav/visit/releases/download/v%(version)s/']
+sources = ['%(namelower)s%(version)s.tar.gz']
+patches = ['Visit-3.5.0_fix-hdf5-detection.patch']
+checksums = [
+    '2ffdc1388ebb8d6ad7e889621be61847b7cef17a6e9fdaba81014ef4e84332d5',
+    '0cd321994e05385f342ecb28127f0f9dcf0428104a2b0aee7a55a2e69c98d1a1',
+]
+
+# EasyBuild resolves start_dir relative to the extracted source root.
+# The release tarball expands to visit3.5.0/, and VisIt's CMake entrypoint lives in src/.
+start_dir = 'src'
+
+builddependencies = [('CMake', '4.2.1')]
+dependencies = [
+    ('zlib', '2.3.2'),
+    ('Python', '3.14.2'),
+    ('Python-bundle-PyPI', '2026.04'),
+    ('SciPy-bundle', '2026.05'),
+    ('X11', '20260518'),
+    ('OpenGL', '2026.05'),
+    ('OSMesa', '25.0.7'),
+    ('Qt6', '6.11.2'),
+    ('Qwt', '6.3.0'),
+    ('VTK', '9.7.0'),
+    ('FFmpeg', '8.1.1'),
+    ('HDF5', '2.1.1'),
+    ('Boost', '1.90.0'),
+]
+
+# enable only plugins compatible with HDF5
+# https://github.com/vscentrum/vsc-software-stack/issues/507#issuecomment-2654130002
+# https://github.com/visit-dav/visit/issues/5345
+# VisItXdmf plugin was removed in 3.5.0
+local_plugins = 'Chombo;AMR;BATL;CaleHDF5;CarpetHDF5;CosmosPP;Denovo;Enzo;FLASH;Geqdsk;GTC;'
+local_plugins += 'H5Nimrod;paraDIS;PFLOTRAN;SAMRAI;SXRIS;Tetrad;UNIC;Velodyne;XGC;Xolotl'
+
+configopts = "-DVISIT_ZLIB_DIR=$EBROOTZLIB "
+configopts += "-DVISIT_CONFIG_SITE=NONE "
+configopts += "-DVISIT_VTK_DIR=$EBROOTVTK -DVISIT_VTK_VERSION=$EBVERSIONVTK "
+configopts += "-DVISIT_BOOST_DIR=$EBROOTBOOST -DVISIT_BOOST_VERSION=$EBVERSIONBOOST "
+configopts += "-DVISIT_QWT_DIR=$EBROOTQWT "
+configopts += "-DVISIT_QT_VERSION=$EBVERSIONQT6 -DVISIT_QT_DIR=$EBROOTQT6 "
+configopts += "-DVISIT_OSMESA_DIR=$EBROOTOSMESA "
+configopts += "-DVISIT_MESAGL_DIR=$EBROOTOPENGL "
+configopts += "-DVISIT_HDF5_DIR=$EBROOTHDF5 "
+configopts += "-DPYTHON_DIR=$EBROOTPYTHON "
+configopts += "-DVISIT_PYTHON_SKIP_INSTALL=ON "
+configopts += "-DVISIT_PARALLEL=ON -DVISIT_MPI_COMPILER=$MPICC -DVISIT_MPI_COMPILER_CXX=$MPICXX "
+configopts += "-DOpenGL_GL_PREFERENCE=GLVND "
+configopts += f"-DVISIT_SELECTED_DATABASE_PLUGINS='{local_plugins}' "
+
+sanity_check_paths = {
+    'files': [f'bin/{x}' for x in ['frontendlauncher', 'frontendlauncher.py', 'visit']] +
+    [f'%(version)s/linux-x86_64/plugins/databases/libEChomboDatabase_par.{SHLIB_EXT}'],
+    'dirs': ['%(version)s/bin'],
+}
+
+moduleclass = 'vis'
