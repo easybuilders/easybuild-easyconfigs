@@ -1,0 +1,68 @@
+easyblock = 'CMakeMake'
+
+name = 'llama.cpp'
+version = '1.1.1'
+
+homepage = 'https://llama.app/'
+description = """llama.cpp enables LLM (and VLM) inference with minimal setup and
+state-of-the-art performance on a wide range of hardware - locally and in the
+cloud."""
+
+# This build of llama.cpp only provides a base installation without extras
+# such as models, examples or conversion scripts.
+# Conversion scripts are avoided due to their dependency on PyTorch. They are
+# standalone python scripts that don't require installation.
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+github_account = 'ggml-org'
+source_urls = [GITHUB_SOURCE]
+sources = [{'download_filename': 'v%(version)s.tar.gz', 'filename': SOURCE_TAR_GZ}]
+patches = ['llama.cpp_fix-blas-includes.patch']
+checksums = [
+    {'llama.cpp-1.1.1.tar.gz': 'fc070bab744397dba8bff7caf1b14346ff6305418da6a456ac5b74e293e4ed7b'},
+    {'llama.cpp_fix-blas-includes.patch': '4b2437dcdc4fd3f2a4ddc6010c521e42fe8e7bb1e62f399cd1dbf9c729daea8e'},
+]
+
+builddependencies = [
+    ('CMake', '4.2.1'),
+    ('poetry', '2.3.4'),  # needed by gguf
+]
+
+dependencies = [
+    ('OpenSSL', '3', '', SYSTEM),
+    # dependencies of gguf
+    ('Python', '3.14.2'),
+    ('SciPy-bundle', '2026.05'),
+    ('PyYAML', '6.0.3'),
+    ('tqdm', '4.67.3'),
+]
+
+# enable BLAS support
+configopts = "-DGGML_BLAS=ON -DGGML_BLAS_VENDOR=FlexiBLAS"
+
+exts_defaultclass = 'PythonPackage'
+exts_list = [
+    ('gguf', '0.19.0', {
+        'sources': ['llama.cpp-1.1.1.tar.gz'],
+        'checksums': ['fc070bab744397dba8bff7caf1b14346ff6305418da6a456ac5b74e293e4ed7b'],
+        'start_dir': 'gguf-py',
+    }),
+]
+
+sanity_check_paths = {
+    'files': [
+        'bin/llama-cli',
+        'bin/gguf-dump',
+        'include/llama-cpp.h',
+        'lib/libllama.%s' % SHLIB_EXT,
+    ],
+    'dirs': ['lib/python%(pyshortver)s/site-packages/gguf'],
+}
+
+sanity_check_commands = [
+    "llama-cli --help",
+    "gguf-dump --help",
+]
+
+moduleclass = 'ai'
