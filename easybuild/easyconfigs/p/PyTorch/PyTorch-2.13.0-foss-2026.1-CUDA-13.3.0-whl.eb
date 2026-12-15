@@ -1,0 +1,54 @@
+easyblock = 'PythonBundle'
+
+name = 'PyTorch'
+version = '2.13.0'
+versionsuffix = '-CUDA-%(cudaver)s-whl'
+
+homepage = 'https://pytorch.org/'
+description = """PyTorch is an optimized tensor library for deep learning using GPUs and CPUs.
+Used for applications such as computer vision, deep learning research and
+natural language processing.
+This module provides the official wheels of PyTorch from pytorch.org"""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+# There are no cu133 wheels of PyTorch; the cu132 wheels are used instead.
+_cuda_wheel_tag = 'cu132'
+_torch_wheel_pyver = 'cp%(pymajver)s%(pyminver)s-cp%(pymajver)s%(pyminver)s'
+_torch_wheel_source = {
+    'aarch64': f'torch-{version}%2B{_cuda_wheel_tag}-{_torch_wheel_pyver}-manylinux_2_28_aarch64.whl',
+    'x86_64': f'torch-{version}%2B{_cuda_wheel_tag}-{_torch_wheel_pyver}-manylinux_2_28_x86_64.whl'
+}
+
+dependencies = [
+    ('CUDA', '13.3.0', '', SYSTEM),
+    ('CUDA-wheel-bundle', '13.3.0', '-CUDA-%(cudaver)s'),
+    ('Python', '3.14.2'),
+    ('CUDA-Python', '13.3.1', '-CUDA-%(cudaver)s'),  # torch >= 2.11 requires cuda-bindings
+    ('Triton', '3.7.1', versionsuffix),
+    ('SciPy-bundle', '2026.05'),
+    ('networkx', '3.6.1'),
+    ('sympy', '1.14.0'),
+]
+
+exts_list = [
+    ('torch', f'{version}+{_cuda_wheel_tag}', {
+        'source_urls': [f'https://download.pytorch.org/whl/{_cuda_wheel_tag}'],
+        'sources': [_torch_wheel_source[ARCH]],
+        'checksums': [{
+            'torch-2.13.0%2Bcu132-cp314-cp314-manylinux_2_28_aarch64.whl':
+                '9ab7412e875d5b04582ebd5149bc469d5d1d5186a93041b02d4ebbf37bba53b4',
+            'torch-2.13.0%2Bcu132-cp314-cp314-manylinux_2_28_x86_64.whl':
+                '24ff9f41f472409d298d284974e23e3e592330bfd53429557ea59bffa499aba8',
+        }],
+    }),
+]
+
+_torch_site_packages = 'lib/python%(pyshortver)s/site-packages/torch'
+modextrapaths = {
+    'CMAKE_PREFIX_PATH': _torch_site_packages,
+    'LD_LIBRARY_PATH': f'{_torch_site_packages}/lib',
+    'LIBRARY_PATH': f'{_torch_site_packages}/lib',
+}
+
+moduleclass = 'ai'
