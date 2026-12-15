@@ -1,0 +1,45 @@
+name = 'Java'
+_java_version = '25'
+_patch_version = '5.1'
+_build_version = '2'
+version = f'{_java_version}.0.{_patch_version}'
+
+homepage = 'https://openjdk.org'
+description = """Java Platform, Standard Edition (Java SE) lets you develop and deploy
+Java applications on desktops and servers."""
+
+toolchain = SYSTEM
+
+_tarball_tmpl = f'OpenJDK{_java_version}U-jdk_{{}}_linux_hotspot_{version}_{_build_version}.tar.gz'
+
+# Using the Adoptium Eclipse Temurin builds, recommended by https://whichjdk.com/#distributions
+source_urls = [f'https://github.com/adoptium/temurin{_java_version}-binaries/releases/download/'
+               f'jdk-{version}+{_build_version}/']
+
+sources = [
+    _tarball_tmpl.format('%(jdkarch)s'),
+    {'filename': 'Java_blocked-certs-eMudhra-CVE-2026-91403.txt',
+     'extract_cmd': "cp %s %(builddir)s/"},
+]
+
+checksums = [
+    {
+        _tarball_tmpl.format('x64'):
+            '760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0',
+        _tarball_tmpl.format('aarch64'):
+            'c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984',
+        _tarball_tmpl.format('ppc64le'):
+            'cfffd074eb1fb7a7b38cae9341363c1c35094a5b5f7d49c08b406159dae65872',
+        _tarball_tmpl.format('riscv64'):
+            '9da409a595a4ff2ea1159b61a3380b9c3926527a9cecf57220fd621b86150cea',
+    },
+    {'Java_blocked-certs-eMudhra-CVE-2026-91403.txt':
+     '8a11b84b894e7986af1131c10fcff168fb38987bedb4fd7a0d8a7a120288d521'},
+]
+
+postinstallcmds = [
+    # see https://glaforge.dev/posts/2026/10/21/the-emudhra-ca-compromise-why-your-jvm-is-vulnerable-and-how-to-fix-it
+    "cat %(builddir)s/Java_blocked-certs-eMudhra-CVE-2026-91403.txt >> %(installdir)s/lib/security/blocked.certs",
+]
+
+moduleclass = 'lang'
