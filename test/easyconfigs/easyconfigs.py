@@ -87,9 +87,9 @@ def get_target_branch():
     """Return the target branch of a pull request"""
     # target branch should be anything other than 'master';
     # usually is 'develop', but could also be a release branch like '3.7.x'
-    target_branch = os.environ.get('GITHUB_BASE_REF', None)
+    target_branch = os.environ.get('GITHUB_BASE_REF')
     if not target_branch:
-        target_branch = os.environ.get('TRAVIS_BRANCH', None)
+        target_branch = os.environ.get('TRAVIS_BRANCH')
     if not target_branch:
         raise RuntimeError("Did not find a target branch")
     return target_branch
@@ -480,6 +480,7 @@ class EasyConfigTest(TestCase):
             ('Z3', ('-Python-3', True)),
             # allow Graphviz coexistence by ignoring the -minimal variant when both exist
             ('Graphviz', '-minimal'),
+            ('graphviz-python', '-minimal'),
         ]
         for dep_name, version_suffix in filter_variants:
             # always retain at least one dep variant
@@ -584,6 +585,9 @@ class EasyConfigTest(TestCase):
                                         r'WSClean-3\.[5-9]',
                                         r'LSMTool-1.7.0-foss-2023b',
                                         r'LINC-5.0-foss-2023b'])],
+            # jax 0.6.1 requires flatbuffers >= 24.x
+            # (other 2023b easyconfigs, e.g. TensorFlow 2.15.1, use flatbuffers-python 23.5.26)
+            'flatbuffers-python': [(r'24\.3\.25', [r'jax-0\.6\.1'])],
             # egl variant of glew is required by libwpe, wpebackend-fdo + WebKitGTK+ depend on libwpe
             'glew': [
                 ('2.2.0; versionsuffix: -egl', [r'libwpe-1\.13\.3-GCCcore-11\.2\.0',
@@ -611,9 +615,10 @@ class EasyConfigTest(TestCase):
                     # EC's that requires Java 17 in 2023b easyconfigs, while others use Java 11
                     r'AnnotSV-3\.5\.10-foss-2023b', r'GATK-4\.6\.0\.0-GCCcore-13\.2\.0', r'Spark-3\.5\.4-foss-2023b',
                 ]),
-                # Java 21 is used as dep by Octave 9.2.0, MDSplus 7.1, JPype 1.5.0, and IMAS-* on 2023b
+                # Java 21 is used as dep by Octave 9.2.0, MDSplus 7.1, JPype 1.5.0, Bazel 7.4.1,
+                # and IMAS-* on 2023b
                 (r'21', [r'Octave-9\.2\.0', r'MDSplus-7\.1', r'JPype-1\.5\.0',
-                         r'IMAS-.*-2023b', r'IMAS-.*-GCCcore-13\.2\.0']),
+                         r'IMAS-.*-2023b', r'IMAS-.*-GCCcore-13\.2\.0', r'Bazel-7\.4\.1']),
                 # Java 25 is used as dep for MDSplus 7.1, IMAS-* and SimDB (via IMAS-Python) on 2025b
                 (r'25', [r'MDSplus-7\.1.*-GCCcore-14\.3\.0', r'IMAS-.*-2025b', r'IMAS-.*-GCCcore-14\.3\.0',
                          r'SimDB-.*-2025b']),
@@ -624,6 +629,9 @@ class EasyConfigTest(TestCase):
                 (r'4\.', [r'libGridXC-']),
                 (r'5\.', [r'Elk-']),
             ],
+            # jax 0.6.1 requires ml_dtypes >= 0.5.0
+            # (other 2023b easyconfigs, e.g. TensorFlow 2.15.1, use ml_dtypes 0.4.0)
+            'ml_dtypes': [(r'0\.5\.0', [r'jax-0\.6\.1'])],
             # OpenQP requires mpi4py>=4.0.0
             'mpi4py': [(r'4\.0\.1', [r'OpenQP-1\.0', r'SimNIBS-4\.6\.0'])],
             # FDMNES requires sequential variant of MUMPS
@@ -655,7 +663,7 @@ class EasyConfigTest(TestCase):
             ],
             # Pydot <3 is explicitely required by cwltool
             'pydot': [(r'2\.0\.0', [r'LINC-5.0-foss-2023b',
-                                    r'toil-cwl-8.2.0-foss-2023b',
+                                    r'toil-8.2.0-foss-2023b-cwl',
                                     r'cwltool-3.1.20250110105449-foss-2023b'])],
             # bakta requires PyHMMER 0.10.15
             'PyHMMER': [(r'0\.10\.15', [r'bakta-1\.10\.1'])],
@@ -705,8 +713,6 @@ class EasyConfigTest(TestCase):
             'VTK': [('9.2.6;', ['Visit-3.4.1-'])],
             # wxPython 4.2.0 depends on wxWidgets 3.2.0
             'wxWidgets': [(r'3\.2\.0', [r'wxPython-4\.2\.0', r'GRASS-8\.2\.0', r'QGIS-3\.28\.1'])],
-            # allow hatch-* build tools to depend on whichever hatchling they wish (as they are just build deps)
-            'hatchling': [(r'.*', [r'hatch-.*'])]
         }
         if dep in alt_dep_versions and len(dep_vars) > 1:
             for key in list(dep_vars):
@@ -716,6 +722,16 @@ class EasyConfigTest(TestCase):
                         # only filter if the easyconfig using this dep variants is known
                         if all(any(re.search(p, x) for p in parents) for x in dep_vars[key]):
                             dep_vars.pop(key)
+
+        # hatch-* build tools may use whichever hatchling they wish, since it is only a build dependency
+        if dep == 'hatchling' and len(dep_vars) > 1:
+            for key in list(dep_vars):
+                ecs = dep_vars[key]
+                if all(ec.startswith('hatch-') for ec in ecs):
+                    dep_vars.pop(key)
+                # always retain at least one dep variant
+                if len(dep_vars) == 1:
+                    break
 
         # only single variant is always OK
         if len(dep_vars) == 1:
@@ -1267,8 +1283,8 @@ class EasyConfigTest(TestCase):
                     file_versions.append((LooseVersion(version), ec))
 
         most_recent = sorted(file_versions)[-1]
-        self.assertEqual(most_recent[0], LooseVersion('5.4.0'))
-        self.assertEqual(most_recent[1], 'EasyBuild-5.4.0.eb')
+        self.assertEqual(most_recent[0], LooseVersion('5.4.2'))
+        self.assertEqual(most_recent[1], 'EasyBuild-5.4.2.eb')
 
     def test_easyconfig_name_clashes(self):
         """Make sure there is not a name clash when all names are lowercase"""
@@ -1384,10 +1400,11 @@ class EasyConfigTest(TestCase):
         python_default_urls = PythonPackage.extra_options()['source_urls'][0]
 
         for ec in self.changed_ecs:
+            failing_checks_ec = []
 
             with ec.disable_templating():
                 ec_fn = os.path.basename(ec.path)
-                easyblock = ec.get('easyblock')
+                easyblock = ec.get('easyblock') or ''
                 exts_defaultclass = ec.get('exts_defaultclass')
                 exts_default_options = ec.get('exts_default_options', {})
 
@@ -1403,11 +1420,10 @@ class EasyConfigTest(TestCase):
             # download_dep_fail should be set when using PythonPackage
             if easyblock == 'PythonPackage':
                 if download_dep_fail is None:
-                    failing_checks.append("'download_dep_fail' should be set in %s" % ec_fn)
+                    failing_checks_ec.append("'download_dep_fail' should be set")
 
                 if pure_ec.get('source_urls') == python_default_urls:
-                    failing_checks.append("'source_urls' should not be defined when using the default value "
-                                          "in %s" % ec_fn)
+                    failing_checks_ec.append("'source_urls' should not be defined when using the default value")
 
             # --no-build-isolation option for 'pip install' should be enabled
             pip_no_build_isolation = ec.get('pip_no_build_isolation', True)
@@ -1416,19 +1432,19 @@ class EasyConfigTest(TestCase):
                     ext_opts = ext[2]
                     pip_no_build_isolation &= ext_opts.get('pip_no_build_isolation', True)
             if not pip_no_build_isolation:
-                failing_checks.append(f"pip_no_build_isolation should not be disabled in {ec_fn}")
+                failing_checks_ec.append("pip_no_build_isolation should not be disabled")
 
             # use_pip should be set when using PythonPackage or PythonBundle,
             # or an easyblock that derives from it (except for whitelisted easyconfigs)
             if easyblock in ['CargoPythonBundle', 'CargoPythonPackage', 'PythonBundle', 'PythonPackage']:
                 if use_pip is None and not any(re.match(regex, ec_fn) for regex in whitelist_pip):
-                    failing_checks.append("'use_pip' should be set in %s" % ec_fn)
+                    failing_checks_ec.append("'use_pip' should be set")
 
             if exts_defaultclass == 'PythonPackage':
                 # bundle of Python packages should use PythonBundle
                 if easyblock == 'Bundle':
-                    fail = "'PythonBundle' easyblock should be used for bundle of Python packages in %s" % ec_fn
-                    failing_checks.append(fail)
+                    fail = "'PythonBundle' easyblock should be used for bundle of Python packages"
+                    failing_checks_ec.append(fail)
 
             # if Python is a dependency, that should be reflected in the versionsuffix since v3.8.6
             has_recent_python3_dep = any(LooseVersion(dep['version']) >= LooseVersion('3.8.6')
@@ -1441,22 +1457,22 @@ class EasyConfigTest(TestCase):
 
             if ec.name not in exception_python_suffix:
                 if has_old_python_dep and not re.search(r'-Python-[23]\.[0-9]+\.[0-9]+', ec['versionsuffix']):
-                    msg = "'-Python-%%(pyver)s' should be included in versionsuffix in %s" % ec_fn
+                    msg = "'-Python-%(pyver)s' should be included in versionsuffix"
                     # This is only a failure for newly added ECs, not for existing ECS
                     # As that would probably break many ECs
                     if ec_fn in self.added_ecs_filenames:
-                        failing_checks.append(msg)
+                        failing_checks_ec.append(msg)
                     else:
-                        print('\nNote: Failed non-critical check: ' + msg)
+                        print('\nNote: Failed non-critical check for %s: %s' % (ec_fn, msg))
                 elif has_recent_python3_dep and re.search(r'-Python-3\.[0-9]+\.[0-9]+', ec['versionsuffix']):
-                    msg = "'-Python-%%(pyver)s' should no longer be included in versionsuffix in %s" % ec_fn
-                    failing_checks.append(msg)
+                    msg = "'-Python-%(pyver)s' should no longer be included in versionsuffix"
+                    failing_checks_ec.append(msg)
 
             # require that running of "pip check" during sanity check is enabled via sanity_pip_check
             if easyblock in ['CargoPythonBundle', 'CargoPythonPackage', 'PythonBundle', 'PythonPackage']:
                 sanity_pip_check = ec.get('sanity_pip_check') or exts_default_options.get('sanity_pip_check')
                 if not sanity_pip_check and not any(re.match(regex, ec_fn) for regex in whitelist_pip_check):
-                    failing_checks.append("sanity_pip_check should be enabled in %s" % ec_fn)
+                    failing_checks_ec.append("sanity_pip_check should be enabled")
             else:
                 # Make sure the user packages in $HOME/.local/lib/python*/ are ignored when running python commands
                 # For the EasyBlocks above this is handled automatically by setting $PYTHONNOUSERSITE
@@ -1471,14 +1487,39 @@ class EasyConfigTest(TestCase):
                     # Strip comment if present to avoid flagging e.g. "sed '/.../' # Fix 'python -c foo' failure"
                     line = comment_re.sub('', line)
                     if python_re.search(line) and not ignore_user_switch_re.search(line):
-                        failing_checks.append("Python invocation in '%s' (line #%s) should use the '-s' parameter in %s"
-                                              % (line, line_nr + 1, ec_fn))
+                        failing_checks_ec.append("Python invocation in '%s' (line #%s) should use the '-s' parameter"
+                                                 % (line, line_nr + 1))
 
             # When using Rust it should use CargoPython*
             if easyblock in ('PythonBundle', 'PythonPackage'):
                 if any(dep['name'] == 'Rust' or '-Rust-' in dep['versionsuffix'] for dep in ec.dependencies()):
-                    failing_checks.append('Use Cargo%s instead of %s when Rust is used in %s'
-                                          % (easyblock, easyblock, ec_fn))
+                    failing_checks_ec.append('Use Cargo%s instead of %s when Rust is used' % (easyblock, easyblock))
+
+            # Avoid duplicated PYTHONPATH entries and checks (set by EasyBlock in framework)
+            default_dirs = [
+                'lib/python%(pyshortver)s/site-packages',
+            ]
+            with ec.allow_unresolved_templates():
+                default_dirs += [ec.resolve_template(d) for d in default_dirs]
+            extra_python_path = ec.get('modextrapaths', {}).get('PYTHONPATH') or []
+            failing_checks_ec.extend(f"modextrapaths should not contain {d} (automatically added by EasyBlock)"
+                                     for d in default_dirs if d in extra_python_path)
+
+            files = ec.get('sanity_check_paths', {}).get('files') or []
+            if not files and easyblock == 'PythonBundle' or (easyblock and easyblock.endswith('PythonPackage')):
+                sanity_check_dirs = ec.get('sanity_check_paths', {}).get('dirs') or []
+                default_dirs = [
+                    'lib/python%(pyshortver)s/site-packages',
+                    'lib/python%(pyshortver)s/site-packages/%(name)s',
+                    'lib64/python%(pyshortver)s/site-packages',
+                    'lib64/python%(pyshortver)s/site-packages/%(name)s',
+                ]
+                with ec.allow_unresolved_templates():
+                    default_dirs += [ec.resolve_template(d) for d in default_dirs]
+                failing_checks_ec.extend(f"sanity_check_paths['dirs'] should not contain {d} "
+                                         "(automatically added by easyblock)"
+                                         for d in default_dirs if d in sanity_check_dirs)
+            failing_checks.extend(f"{ec_fn}: {fail}" for fail in failing_checks_ec)
 
         if failing_checks:
             self.fail('\n'.join(failing_checks))
@@ -1525,7 +1566,23 @@ class EasyConfigTest(TestCase):
                     ec_fn = os.path.basename(ec.path)
                     failing_checks.append("No custom sanity_check_paths found in %s" % ec_fn)
 
-        self.assertFalse(failing_checks, '\n'.join(failing_checks))
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
+
+    @skip_if_not_pr_to_non_main_branch()
+    def test_pr_cmake_offline_build(self):
+        """Enforce offline build for CMake-based easyconfigs."""
+
+        failing_checks = []
+
+        for ec in self.changed_ecs:
+            easyblock = ec.get('easyblock')
+            if easyblock and easyblock.startswith('CMake') and ec.get('offline') is None:
+                failing_checks.append(f"'offline' should be set to True in {os.path.basename(ec.path)}."
+                                      "If absolutely necessary, set to False with a comment explaining why.")
+
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
 
     @skip_if_not_pr_to_non_main_branch()
     def test_pr_https(self):
@@ -1707,13 +1764,12 @@ def template_easyconfig_test(self, spec):
 
     # parse easyconfig
     ecs = process_easyconfig(spec)
-    if len(ecs) == 1:
-        ec = ecs[0]['ec']
+    if len(ecs) != 1:
+        self.fail(f"easyconfig {spec} should not contain blocks and yield only one parsed easyconfig")
 
-        # cache the parsed easyconfig, to avoid that it is parsed again
-        EasyConfigTest._parsed_easyconfigs.append(ecs[0])
-    else:
-        self.fail("easyconfig %s does not contain blocks, yields only one parsed easyconfig" % spec)
+    ec = ecs[0]['ec']
+    # cache the parsed easyconfig, to avoid that it is parsed again
+    EasyConfigTest._parsed_easyconfigs.append(ecs[0])
 
     # check easyconfig file name
     expected_fn = '%s-%s.eb' % (ec['name'], det_full_ec_version(ec))
@@ -1919,7 +1975,7 @@ def template_easyconfig_test(self, spec):
     dummy_template_values = {
         'builddir': '/dummy/builddir',
         'installdir': '/dummy/installdir',
-        'startdir': '/dummy/startdir',
+        'start_dir': '/dummy/startdir',
         'parallel': '2',
     }
     ec.template_values.update(dummy_template_values)
