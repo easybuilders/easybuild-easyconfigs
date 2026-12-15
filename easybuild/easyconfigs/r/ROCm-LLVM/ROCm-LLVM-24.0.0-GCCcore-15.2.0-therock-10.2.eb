@@ -1,0 +1,206 @@
+# Author: sreenivasamurthy kolam <sreenivasamurthy.kolam@amd.com>
+
+easyblock = 'Bundle'
+
+name = 'ROCm-LLVM'
+_llvm_version = '24.0.0'
+version = _llvm_version
+_rocm_version = '10.2.0'
+_therock_version = '10.2'  # GitHub tag version for therock releases
+versionsuffix = f'-therock-{_therock_version}'
+
+homepage = 'https://github.com/ROCm/llvm-project'
+description = """ROCm-LLVM is an open source Clang/LLVM based compiler.
+It is an AMD Fork of The LLVM Compiler Infrastructure, and aims to contain all of upstream LLVM.
+It also includes several AMD-specific additions in the llvm-project/amd directory.
+This variant includes Flang (Fortran compiler) and OpenMP offload support."""
+docurls = ['https://rocmdocs.amd.com']
+
+toolchain = {'name': 'GCCcore', 'version': '15.2.0'}
+
+builddependencies = [
+    ('CMake', '4.2.1'),
+    ('Perl', '5.42.0'),
+    ('Python', '3.14.2'),
+    ('PyYAML', '6.0.3'),  # required for LLVM libc header generation
+    ('pkgconf', '2.5.1'),
+    ('xxd', '9.2.0612'),  # required for ROCr-Runtime
+    ('git', '2.52.0'),  # required for rocprofiler-register
+    ('googletest', '1.17.0'),  # required for LLVM tests
+]
+
+dependencies = [
+    ('binutils', '2.45'),
+    ('elfutils', '0.195'),
+    ('zlib-ng', '2.3.2'),
+    ('hwloc', '2.13.0'),
+    ('GMP', '6.3.0'),
+    ('libxml2', '2.15.1'),
+    ('ncurses', '6.6'),
+    ('libffi', '3.5.2'),
+    ('libdrm', '2.4.133'),
+    ('numactl', '2.0.19'),
+    ('Z3', '4.15.4'),
+    ('rocprofiler-register', '0.6.0', f'-therock-{_therock_version}'),  # required for ROCR-Runtime
+]
+
+local_rocm_llvm_source = f'llvm-project-therock-{_therock_version}.tar.gz'
+local_rocm_llvm_checksum = 'a1955ec80de8cb48dc6302a88b57e50d6af944e0715afc794d266c7660e321a6'
+local_rocm_systems_source = f'rocm-systems-therock-{_therock_version}.tar.gz'
+local_rocm_systems_checksum = '8559e088a7ac9f9c28399c714f6c18afc5fdd443f1da0ba209c6aa195196afb1'
+local_common_cmake_configopts = ' '.join([
+    '-DCMAKE_C_COMPILER=%(installdir)s/bin/clang',
+    '-DCMAKE_CXX_COMPILER=%(installdir)s/bin/clang++',
+    '-DLLVM_INSTALL_PREFIX=%(installdir)s',
+    '-DLLVM_DIR=%(installdir)s/lib/cmake/llvm',
+    '-DROCM_DEVICE_LIBS_BITCODE_INSTALL_LOC=%(installdir)s/lib/clang/%(version_major)s/lib/amdgcn',
+])
+
+default_easyblock = 'CMakeMake'
+
+default_component_specs = {
+    'source_urls': ['https://github.com/ROCm/%(name)s/archive/'],
+    'sources': [{
+        'download_filename': '%(version)s.tar.gz',
+        'filename': '%(name)s-%(version)s.tar.gz',
+    }],
+    'srcdir': '%(name)s-%(version)s',
+}
+
+components = [
+    ('llvm-project', f'therock-{_therock_version}', {
+        'easyblock': 'EB_ROCm_minus_LLVM',
+        'sources': [
+            {
+                'download_filename': f'therock-{_therock_version}.tar.gz',
+                'filename': local_rocm_llvm_source,
+                'extract_cmd': 'tar xfz %s && mv %(name)s-therock-' + _therock_version
+                               + ' %(name)s-therock-' + _therock_version + '.src',
+            },
+            {
+                'download_filename': f'therock-{_therock_version}.tar.gz',
+                'filename': f'SPIRV-LLVM-Translator-therock-{_therock_version}.tar.gz',
+                'source_urls': ['https://github.com/ROCm/SPIRV-LLVM-Translator/archive/refs/tags/'],
+            },
+            {
+                'download_filename': '0d25db97cb9b8f725e4c95e4553001710e7fc39d.tar.gz',
+                'filename': 'SPIRV-Headers-0d25db97cb9b8f725e4c95e4553001710e7fc39d.tar.gz',
+                'source_urls': ['https://github.com/KhronosGroup/SPIRV-Headers/archive/'],
+            },
+        ],
+        'checksums': [
+            {local_rocm_llvm_source:
+                local_rocm_llvm_checksum},
+            {f'SPIRV-LLVM-Translator-therock-{_therock_version}.tar.gz':
+                '9e16add8d00e85cfed85b3f49f7a0e0859a955098e13c75df98eba1c25773b87'},
+            {'SPIRV-Headers-0d25db97cb9b8f725e4c95e4553001710e7fc39d.tar.gz':
+                '42d51106cc661928b0e2453fc76ef91169e8feb879fdf5a773626cd64ea6b334'},
+        ],
+        'preconfigopts': ' && '.join([
+            'mv %(builddir)s/SPIRV-LLVM-Translator-therock-' + _therock_version
+            + ' %(builddir)s/llvm-project-therock-' + _therock_version
+            + '.src/llvm/projects/spirv-llvm-translator',
+            'mv %(builddir)s/SPIRV-Headers-0d25db97cb9b8f725e4c95e4553001710e7fc39d'
+            + ' %(builddir)s/llvm-project-therock-' + _therock_version + '.src/spirv-headers',
+            'true',
+        ]) + ' && ',
+        'start_dir': f'llvm-project-therock-{_therock_version}.src',
+        'bootstrap': True,
+        'build_lld': True,
+        'build_clang_extras': True,
+        'build_openmp': False,
+        'build_openmp_offload': False,
+        'build_openmp_tools': False,
+        'build_runtimes': True,
+        'full_llvm': False,
+        'skip_all_tests': True,
+        'skip_sanitizer_tests': True,
+        'build_shared_libs': True,
+        'configopts': ' '.join([
+            '-DLLVM_TARGETS_TO_BUILD="AMDGPU;X86;SPIRV"',
+            '-DLLVM_INCLUDE_BENCHMARKS=OFF',
+            '-DLLVM_ENABLE_ASSERTIONS=OFF',
+            '-DLLVM_ENABLE_RTTI=ON',
+            '-DLLVM_ENABLE_TERMINFO=OFF',
+            '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
+            '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
+        ])
+    }),
+    ('ROCm-comgr', 'rocm-%s' % _rocm_version, {
+        # sources are located in amd/comgr subdir of llvm-project component
+        'sources': [{'filename': local_rocm_llvm_source, 'extract_cmd': 'echo %s'}],
+        'checksums': [
+            {local_rocm_llvm_source:
+                local_rocm_llvm_checksum},
+        ],
+        'srcdir': f'llvm-project-therock-{_therock_version}.src/amd/comgr',
+        'prebuildopts': 'export ROCM_PATH=%(installdir)s && ',
+        'configopts': (local_common_cmake_configopts +
+                       ' -DROCM_DIR=%(installdir)s/share/rocm/cmake')
+    }),
+    ('ROCR-Runtime', 'rocm-%s' % _rocm_version, {
+        'source_urls': ['https://github.com/ROCm/rocm-systems/archive/'],
+        'sources': [{
+            'download_filename': f'therock-{_therock_version}.tar.gz',
+            'filename': local_rocm_systems_source,
+        }],
+        'srcdir': f'rocm-systems-therock-{_therock_version}/projects/rocr-runtime',
+        'checksums': [
+            {local_rocm_systems_source:
+                local_rocm_systems_checksum},
+        ],
+        'prebuildopts': 'export ROCM_PATH=%(installdir)s && ',
+        'configopts': local_common_cmake_configopts + ' -DBUILD_SHARED_LIBS=ON',
+    }),
+    ('llvm-project-openmp', f'therock-{_therock_version}', {
+        'easyblock': 'EB_ROCm_minus_LLVM',
+        'sources': [{
+            'download_filename': f'therock-{_therock_version}.tar.gz',
+            'filename': local_rocm_llvm_source,
+            # extract into a separate dir, so changes made to the source tree by the first llvm-project component
+            # don't leak into this build (ROCR-Runtime sources are already unpacked by the ROCR-Runtime component)
+            'extract_cmd': f'tar xfz %s && mv llvm-project-therock-{_therock_version} %(name)s-%(version)s.src',
+        }],
+        'checksums': [
+            {local_rocm_llvm_source:
+                local_rocm_llvm_checksum},
+        ],
+        'start_dir': f'llvm-project-openmp-therock-{_therock_version}.src',
+        'bootstrap': True,
+        'build_lld': True,
+        'build_clang_extras': False,
+        'build_openmp': True,
+        'build_openmp_offload': True,
+        'build_openmp_tools': True,
+        'build_runtimes': True,
+        'full_llvm': False,
+        'skip_all_tests': True,
+        'skip_sanitizer_tests': True,
+        'build_shared_libs': True,
+        'configopts': ' '.join([
+            '-DLLVM_TARGETS_TO_BUILD="AMDGPU;Native;SPIRV"',
+            '-DLLVM_INCLUDE_BENCHMARKS=OFF',
+            '-DLLVM_ENABLE_ASSERTIONS=OFF',
+            '-DLLVM_ENABLE_RTTI=ON',
+            '-DLLVM_ENABLE_TERMINFO=OFF',
+            '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
+            '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
+            '-DOPENMP_ENABLE_LIBOMPTARGET=ON',
+            '-DLIBOMPTARGET_ENABLE_DEBUG=ON',
+            '-DLIBOMPTARGET_NO_SANITIZER_AMDGPU=ON',
+            '-DLLVM_RUNTIME_TARGETS="default;amdgcn-amd-amdhsa"',
+            '-DRUNTIMES_amdgcn-amd-amdhsa_LLVM_ENABLE_RUNTIMES="compiler-rt;libc;libcxx;libcxxabi;flang-rt;openmp"',
+            '-DRUNTIMES_amdgcn-amd-amdhsa_FLANG_RT_LIBC_PROVIDER=llvm',
+            '-DRUNTIMES_amdgcn-amd-amdhsa_FLANG_RT_LIBCXX_PROVIDER=llvm',
+        ])
+    }),
+
+]
+
+sanity_check_components = ['llvm-project']
+
+modextravars = {
+    'HIP_DEVICE_LIB_PATH': '%(installdir)s/amdgcn/bitcode',
+}
+
+moduleclass = 'tools'
