@@ -16,18 +16,17 @@ that cannot be built on this site's Python 3.13 / 2025a stack."""
 toolchain = {'name': 'foss', 'version': '2025a'}
 
 builddependencies = [
-    # Servalcat 0.4.126 pins these build requirements; 0.4.142 needs newer versions.
     ('scikit-build-core', '0.11.5'),
-    ('nanobind', '2.7.0'),
+    ('nanobind', '2.9.2'),
 ]
 
 dependencies = [
     ('Python', '3.13.1'),
     ('SciPy-bundle', '2025.06'),
     ('PyTorch', '2.9.1'),
-    ('gemmi', '0.7.3'),
-    ('matplotlib', '3.10.3', '', ('gfbf', '2025a')),
-    ('scikit-learn', '1.7.0', '', ('gfbf', '2025a')),
+    ('gemmi', '0.7.4'),
+    ('matplotlib', '3.10.3'),
+    ('scikit-learn', '1.7.0'),
     ('mrcfile', '1.5.4'),
     ('tqdm', '4.67.1'),
     ('PyYAML', '6.0.2'),
@@ -51,9 +50,14 @@ exts_list = [
     ('loguru', '0.7.3', {
         'checksums': ['19480589e77d47b8d85b2c827ad95d49bf31b0dcde16593892eb51dd18706eb6'],
     }),
-    # This release supports scikit-build-core 0.11.5 and pins Gemmi 0.7.3.
+    # Build against the 2025a Gemmi module; upstream has used this API across Gemmi patch releases.
     ('servalcat', '0.4.126', {
         'checksums': ['240ebe686a05b753f40c73276ea02abf6376b924d3b693a76eb2675e23a06634'],
+        # pip check otherwise rejects the 2025a Gemmi 0.7.4 module because of upstream's exact pin.
+        'preinstallopts': (
+            'grep -Fq "\'gemmi==0.7.3\'" pyproject.toml && '
+            'sed -i "s/\'gemmi==0[.]7[.]3\'/\'gemmi==0.7.4\'/" pyproject.toml && '
+        ),
         'installopts': (
             '--config-settings="cmake.define.gemmi_DIR=$EBROOTGEMMI/lib/cmake/gemmi" '
             '--config-settings="cmake.define.FETCHCONTENT_FULLY_DISCONNECTED=ON"'
@@ -72,8 +76,8 @@ exts_list = [
 # built by this easyconfig and must be made available on PATH separately.
 
 sanity_check_commands = [
-    'python -c "import locscale"',
-    'python -c "import gemmi, servalcat.ext; assert gemmi.__version__ == \'0.7.3\'"',
+    'python -s -c "import locscale"',
+    'python -s -c "import gemmi, servalcat.ext; assert gemmi.__version__ == \'0.7.4\'"',
     'servalcat --help',
     'locscale --help',
 ]
