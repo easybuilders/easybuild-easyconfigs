@@ -10,17 +10,32 @@ homepage = 'https://www.gromacs.org'
 description = """GROMACS is a versatile package to perform molecular dynamics, i.e. simulate the
 Newtonian equations of motion for systems with hundreds to millions of particles.
 
-This is a GPU-enabled build (AMD HIP) of the single precision MPI binaries."""
+This is a GPU-enabled build (AMD HIP) containing both MPI and threadMPI binaries
+for single precision.
+
+It also contains the gmxapi extension for the single precision MPI build."""
 
 toolchain = {'name': 'rfoss', 'version': '2025a'}
 toolchainopts = {'openmp': True, 'usempi': True}
 
 source_urls = ['https://ftp.gromacs.org/pub/gromacs/']
 sources = [SOURCELOWER_TAR_GZ]
-checksums = ['0adf621a80fd8043f8defec84ce02811c0cdf42a052232890932d81f25c4d28a']
+patches = [
+    'GROMACS-2023.1_set_omp_num_threads_env_for_ntomp_tests.patch',
+    'GROMACS-2023.1_fix_tests_for_gmx_thread_mpi.patch',
+]
+checksums = [
+    {'gromacs-2025.1.tar.gz': '0adf621a80fd8043f8defec84ce02811c0cdf42a052232890932d81f25c4d28a'},
+    {'GROMACS-2023.1_set_omp_num_threads_env_for_ntomp_tests.patch':
+     '7f41bda16c9c2837624265dda4be252f655d1288ddc4486b1a2422af30d5d199'},
+    {'GROMACS-2023.1_fix_tests_for_gmx_thread_mpi.patch':
+     '6df844bb3bbc51180446a3595c61a4ef195e5f975533a04cef76841aa763aec1'},
+]
 
 builddependencies = [
     ('CMake', '3.31.3'),
+    ('scikit-build-core', '0.11.1'),
+    ('pybind11', '2.13.6'),
 ]
 
 dependencies = [
@@ -28,10 +43,34 @@ dependencies = [
     ('rocFFT', '1.0.32', '-nompi'),
     ('rocPRIM', '3.4.0'),
     ('hwloc', '2.11.2'),
+    ('Python', '3.13.1'),
+    ('SciPy-bundle', '2025.06'),
+    ('networkx', '3.5'),
+    ('mpi4py', '4.1.0'),
 ]
 
 # TODO (stage 2): check if these two workarounds are still needed (and if so, move them elsewhere)
 preconfigopts = "clang_bin=$(which clang++) && HIP_CLANG_PATH=${clang_bin%/clang++} && "
 configopts = '-DHIP_CXX_COMPILER=amdclang++'
+
+exts_defaultclass = 'PythonPackage'
+
+_gmxapi_source_version = version
+
+exts_list = [
+    # gmxapi version can be found in python_packaging/gmxapi/src/gmxapi/version.py
+    ('gmxapi', '0.5.0a1', {
+        'patches': ['GROMACS-2024.1-fix-gmxapi-version.patch'],
+        'preinstallopts': 'export CMAKE_ARGS="-Dgmxapi_ROOT=%(installdir)s ' +
+                          '-C %(installdir)s/share/cmake/gromacs_mpi/gromacs-hints_mpi.cmake" && ',
+        'source_tmpl': 'gromacs-%s.tar.gz' % _gmxapi_source_version,
+        'start_dir': 'python_packaging/gmxapi',
+        'checksums': [
+            {'gromacs-2025.1.tar.gz': '0adf621a80fd8043f8defec84ce02811c0cdf42a052232890932d81f25c4d28a'},
+            {'GROMACS-2024.1-fix-gmxapi-version.patch':
+                'df30b21352a26d8e01d693e2822db0ea45015c23f900a6ceb68522d44e6e790c'},
+        ],
+    }),
+]
 
 moduleclass = 'bio'
