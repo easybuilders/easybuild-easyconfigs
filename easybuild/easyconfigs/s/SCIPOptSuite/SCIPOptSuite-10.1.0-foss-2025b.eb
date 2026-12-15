@@ -1,0 +1,61 @@
+easyblock = 'CMakeMake'
+
+name = 'SCIPOptSuite'
+version = '10.1.0'
+
+homepage = 'https://www.scipopt.org/'
+description = """SCIP is currently one of the fastest non-commercial solvers for mixed integer
+programming (MIP) and mixed integer nonlinear programming (MINLP). It is also a
+framework for constraint integer programming and branch-cut-and-price. It
+allows for total control of the solution process and the access of detailed
+information down to the guts of the solver.
+
+This is built using the bundled SCIP Optimization Suite"""
+
+toolchain = {'name': 'foss', 'version': '2025b'}
+
+source_urls = ['https://scipopt.org/download/release']
+sources = ['%(namelower)s-%(version)s.tgz']
+checksums = ['c0739d5524269baa5ccdc77d78810cc17843dec083000d46ddf889e770ceaeb8']
+
+builddependencies = [
+    ('CMake', '3.31.8'),
+    ('Bison', '3.8.2'),
+    ('flex', '2.6.4'),
+]
+
+dependencies = [
+    ('zlib', '1.3.1'),
+    ('libreadline', '8.2'),
+    ('GSL', '2.8'),
+    ('Jansson', '2.14.1'),
+    ('Boost', '1.88.0'),
+    ('GMP', '6.3.0'),
+    ('MPFR', '4.2.2'),
+    ('tbb', '2022.2.0'),
+    ('Ipopt', '3.14.20'),
+]
+
+offline = True
+
+postinstallcmds = [
+    # copy examples folder
+    'cp -r "../%(namelower)s-%(version)s/scip/examples" "%(installdir)s/"',
+]
+
+_libs = ['gcg', 'scip', 'soplexshared']
+_bins = ['fscip', 'gcg', 'papilo', 'parascip', 'scip', 'soplex']
+
+sanity_check_paths = {
+    'files': [f'bin/{x}' for x in _bins] +
+             [f'lib/lib{x}.{SHLIB_EXT}' for x in _libs],
+    'dirs': ['examples', 'include'],
+}
+
+sanity_check_commands = ["scip -h"]
+
+modextravars = {
+    'SCIPOPTDIR': '%(installdir)s',
+}
+
+moduleclass = 'math'
