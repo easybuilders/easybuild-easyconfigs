@@ -1,0 +1,37 @@
+# Author:   Aayush Joglekar <aayush.joglekar@surf.nl>
+# Author:   Caspar van Leeuwen, SURF
+
+name = 'GROMACS'
+version = '2025.1'
+_rocm_version = '6.4.1'
+versionsuffix = '-ROCm-%s' % _rocm_version
+
+homepage = 'https://www.gromacs.org'
+description = """GROMACS is a versatile package to perform molecular dynamics, i.e. simulate the
+Newtonian equations of motion for systems with hundreds to millions of particles.
+
+This is a GPU-enabled build (AMD HIP) of the single precision MPI binaries."""
+
+toolchain = {'name': 'rfoss', 'version': '2025a'}
+toolchainopts = {'openmp': True, 'usempi': True}
+
+source_urls = ['https://ftp.gromacs.org/pub/gromacs/']
+sources = [SOURCELOWER_TAR_GZ]
+checksums = ['0adf621a80fd8043f8defec84ce02811c0cdf42a052232890932d81f25c4d28a']
+
+builddependencies = [
+    ('CMake', '3.31.3'),
+]
+
+dependencies = [
+    ('HIP', _rocm_version),
+    ('rocFFT', '1.0.32', '-nompi'),
+    ('rocPRIM', '3.4.0'),
+    ('hwloc', '2.11.2'),
+]
+
+# TODO (stage 2): check if these two workarounds are still needed (and if so, move them elsewhere)
+preconfigopts = "clang_bin=$(which clang++) && HIP_CLANG_PATH=${clang_bin%/clang++} && "
+configopts = '-DHIP_CXX_COMPILER=amdclang++'
+
+moduleclass = 'bio'
