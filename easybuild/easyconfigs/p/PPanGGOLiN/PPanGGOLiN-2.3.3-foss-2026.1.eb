@@ -1,0 +1,75 @@
+easyblock = 'PythonBundle'
+
+name = 'PPanGGOLiN'
+version = '2.3.3'
+
+homepage = 'https://github.com/labgem/PPanGGOLiN'
+description = """PPanGGOLiN is a software suite for creating and analysing prokaryotic pangenomes
+from a set of genomic sequences."""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+builddependencies = [
+    ('Cython', '3.2.9'),
+    ('scikit-build-core', '0.12.2'),
+]
+dependencies = [
+    ('Python', '3.14.2'),
+    ('Python-bundle-PyPI', '2026.04'),
+    ('SciPy-bundle', '2026.05'),
+    ('PyTables', '3.11.1'),
+    ('networkx', '3.6.1'),
+    ('tqdm', '4.67.3'),
+    ('gmpy2', '2.3.0'),
+    ('bokeh', '3.10.0'),
+    ('plotly.py', '7.0.0'),
+    ('MMseqs2', '18-8cc5c'),
+    ('Infernal', '1.1.5'),
+    ('MAFFT', '7.526', '-with-extensions'),
+    ('gb-io', '0.4.0'),
+    ('archspec', '0.2.6'),
+]
+
+exts_list = [
+    ('pyrodigal', '3.7.1', {
+        'checksums': ['0262fc5b5fd0b16c18eb3eb9b6079e1590e6d838c3f8431c46d9027c8e67f600'],
+    }),
+    ('pyaragorn', '0.3.0', {
+        'checksums': ['c4ee52bb7fe6738e43980592acaaf3d4d52889a0febbb15ae78e215112cdc60a'],
+    }),
+    ('pyroaring', '1.2.0', {
+        'checksums': ['e33bf8fc8d8aad7373f62147cb5dbfaf0fdcf19af8069d034cd8ef4fb41a78af'],
+    }),
+    ('%(namelower)s', version, {
+        # Relax version constraints for compatibility with the 2026.1 software stack.
+        'patches': ['PPanGGOLiN-2.3.3_Plotly-6-compatibility.patch'],
+        'preinstallopts': (
+            "sed -i "
+            "-e '/requires-python/s/<3\\.14/<3.15/' "
+            "-e '/bokeh/s/<3\\.4\\.0/<4.0.0/' "
+            "-e '/pandas/s/<3\\.0\\.0/<4.0.0/' "
+            "-e '/plotly/s/<6\\.0\\.0/<8.0.0/' "
+            "pyproject.toml && "
+        ),
+        'testinstall': True,
+        # Skip tests requiring datasets and documentation scripts missing from the PyPI source.
+        'runtest': "pytest -vv -k 'not test_read_anno_file and not test_with_joined_genes "
+                   "and not test_read_org_gbff and not test_generated_reference_contains_cli_data'",
+        'checksums': [
+            {'ppanggolin-2.3.3.tar.gz': '7a9b16d486b1e6aacde90262274fe7d9e5d55db6808029eeb3a7e04236f5ee0c'},
+            {'PPanGGOLiN-2.3.3_Plotly-6-compatibility.patch':
+             '32c161fba682720d5ea056f28113e19487cb8cef419e6de11ea15867a2aafa8b'},
+        ],
+    }),
+]
+
+sanity_check_paths = {
+    'files': ['bin/ppanggolin'],
+    'dirs': ['lib/python%(pyshortver)s/site-packages'],
+}
+
+sanity_check_commands = [
+    "ppanggolin --help",
+]
+
+moduleclass = 'bio'
