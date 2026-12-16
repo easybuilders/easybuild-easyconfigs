@@ -1,0 +1,148 @@
+easyblock = 'ConfigureMake'
+
+name = 'texlive'
+version = '20260301'
+local_ver_year = version[:4]
+
+homepage = 'https://tug.org'
+description = """TeX is a typesetting language. Instead of visually formatting your text, you enter your manuscript
+ text intertwined with TeX commands in a plain text file. You then run TeX to produce formatted output, such as a
+ PDF file. Thus, in contrast to standard word processors, your document is a separate file that does not pretend to
+ be a representation of the final typeset output, and so can be easily edited and manipulated."""
+
+toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
+toolchainopts = {'cstd': 'gnu++17'}
+
+source_urls = [
+    'https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/%s/' % local_ver_year,
+    'https://texlive.info/historic/systems/texlive/%s/' % local_ver_year,
+    'https://ftp.tu-chemnitz.de/pub/tug/historic/systems/texlive/%s/' % local_ver_year,
+]
+sources = [
+    '%(name)s-%(version)s-source.tar.xz',
+    '%(name)s-%(version)s-texmf.tar.xz',
+    '%(name)s-%(version)s-extra.tar.xz',
+]
+checksums = [
+    {'texlive-20260301-source.tar.xz': 'cb120d314d3ceb23ac608af17ddd2c623afcf02331f400a0f25eead5b8ac1d70'},
+    {'texlive-20260301-texmf.tar.xz': '349eb7c5c2c15333d77490a52934b053c6dcb88834f2224978f7a4edf67940e7'},
+    {'texlive-20260301-extra.tar.xz': '68d78428d012bce8c2ffaf7027c701a66c51039a16059d33f30980330033a5d0'},
+]
+
+builddependencies = [
+    ('binutils', '2.44'),
+    ('pkgconf', '2.4.3'),
+]
+
+dependencies = [
+    ('X11', '20250608'),
+    ('libpng', '1.6.50'),
+    ('OpenGL', '2025.09'),
+    ('Perl', '5.40.2'),
+    ('HarfBuzz', '11.4.1'),
+    ('cairo', '1.18.4'),
+    ('fontconfig', '2.17.0'),
+    ('freetype', '2.13.3'),
+    ('zlib', '1.3.1'),
+    ('graphite2', '1.3.14'),
+    ('GMP', '6.3.0'),
+    ('MPFR', '4.2.2'),
+    ('MPFI', '1.5.4'),
+    ('pixman', '0.46.4'),
+    ('ICU', '77.1'),
+    ('libpaper', '2.2.8'),
+    ('libgd', '2.3.3'),
+]
+
+# texlive wants an out-of-source build
+preconfigopts = 'mkdir -p texlive-build && cd texlive-build && '
+configure_cmd = '../configure'
+
+# Primarily based on Linux from Scratch recipe
+# https://www.linuxfromscratch.org/blfs/view/git/pst/texlive.html
+configopts = ' '.join([
+    # Other scripts expect binaries in a relative location like below
+    '--bindir=%(installdir)s/bin/%(arch)s-linux',
+    '--datarootdir=%(installdir)s',
+    '--includedir=%(installdir)s/include',
+    '--infodir=%(installdir)s/texmf-dist/doc/info',
+    '--libdir=%(installdir)s/lib',
+    '--mandir=%(installdir)s/texmf-dist/doc/man',
+    '--enable-static',
+    '--enable-shared',
+    '--disable-dvisvgm',
+    '--disable-native-texlive-build',
+    '--with-system-cairo',
+    '--with-system-fontconfig',
+    '--with-system-freetype2',
+    '--with-system-gmp',
+    '--with-system-graphite2',
+    '--with-system-harfbuzz',
+    '--with-system-icu',
+    '--with-system-libpaper',
+    '--with-system-libpng',
+    '--with-system-mpfr',
+    '--with-system-pixman',
+    '--with-system-zlib',
+    '--with-system-gd',
+    '--with-system-mpfi',
+])
+
+prebuildopts = 'cd texlive-build && '
+
+
+preinstallopts = 'cd texlive-build && '
+# tdexmf-dist must be present before "make install-strip" to avoid copy collisions later
+preinstallopts += 'mv %(builddir)s/%(name)s-%(version)s-texmf/texmf-dist %(installdir)s && '
+# we do the other extras as well now
+preinstallopts += 'mv %(builddir)s/%(name)s-%(version)s-extra/tlpkg %(installdir)s && '
+# Strip debug symbols from installed executables
+install_cmd = 'make install-strip'
+
+postinstallcmds = [
+    'cd texlive-build && make texlinks',
+    'mkdir -pv %(installdir)s/tlpkg/TeXLive/',
+    'install -v -m644 %(start_dir)s/texk/tests/TeXLive/* %(installdir)s/tlpkg/TeXLive/',
+    # disables broken or obsolete TeX format definitions
+    'sed -i -E "s/^(hilatex|.*-dev|pdfxmltex|xmltex)[[:space:]]/# \\1 /" %(installdir)s/texmf-dist/web2c/fmtutil.cnf',
+    # indexes installed TeX files into ls-R filename database (mktexlsr),
+    # compiles all pre-built TeX/LaTeX format files (.fmt) needed for engines like pdflatex and xelatex to run
+    'export PATH=%(installdir)s/bin/%(arch)s-linux:$PATH && mktexlsr && fmtutil-sys --all',
+]
+
+sanity_check_paths = {
+    'files': [
+        'bin/%(arch)s-linux/tex',
+        'bin/%(arch)s-linux/latex',
+        'bin/%(arch)s-linux/pdflatex',
+        'bin/%(arch)s-linux/xelatex',
+        'lib/libkpathsea.so',
+    ],
+    'dirs': [
+        'texmf-dist',
+        'texmf-var',
+        'tlpkg',
+    ],
+}
+
+sanity_check_commands = [
+    'kpsewhich --version',
+    'kpsewhich article.cls',
+    'pdflatex --version',
+    'xelatex --version',
+    'lualatex --version',
+    (
+        'cd "$(mktemp -d)" && '
+        'echo "\\documentclass{article}\\begin{document}Hello TeX Live!\\end{document}" > test.tex && '
+        'pdflatex -interaction=nonstopmode test.tex && '
+        'test -f test.pdf'
+    ),
+]
+
+modextrapaths = {
+    'INFOPATH': 'texmf-dist/doc/info',
+    'MANPATH': 'texmf-dist/doc/man',
+    'PATH': 'bin/%(arch)s-linux',
+}
+
+moduleclass = 'tools'
