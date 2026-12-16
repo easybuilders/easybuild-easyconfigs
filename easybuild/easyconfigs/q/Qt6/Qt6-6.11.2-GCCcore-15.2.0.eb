@@ -33,6 +33,22 @@ checksums = [
      'dc091bad8ed216c451fd77626bb3e4600b502087209b793949ffd17e8c0aef5a'},
 ]
 
+if ARCH == 'riscv64':
+    patches += [
+        'Qt6-6.11.2_riscv-misc.patch',
+        'Qt6-6.11.2_riscv-sandbox.patch',
+        'Qt6-6.11.2_riscv-v8.patch',
+        ('Qt6-6.11.2_riscv-ffmpeg.patch', 1),
+        ('Qt6-6.11.2_riscv-syscalls.patch', 1),
+    ]
+    checksums += [
+        {'Qt6-6.11.2_riscv-misc.patch': '2ec9f5eb1ed46b90e248035ac9e45472023a921f8b1cf3990410e802fbbe2e61'},
+        {'Qt6-6.11.2_riscv-sandbox.patch': '3f0e0c93cbf79ad0c1b1f47e35066a94c210032b55b14ebdfe8ce2c19f7aee6c'},
+        {'Qt6-6.11.2_riscv-v8.patch': '0d425a37931f60fd0b7bdd880ec8a841de3431bb649eeb0f619c31c4ffc2bbfe'},
+        {'Qt6-6.11.2_riscv-ffmpeg.patch': 'dccf188cb957ffdf7e63b1b8299f1e342db256fe983d50ad62f4df2b04eab092'},
+        {'Qt6-6.11.2_riscv-syscalls.patch': 'fc0b5f06c60725fe5983970605a0e3a414e32ca3e6108775e6b2fa0c2d9a6c5b'},
+    ]
+
 builddependencies = [
     ('binutils', '2.45'),
     ('pkgconf', '2.5.1'),
@@ -104,6 +120,10 @@ configopts += "-DPython3_ROOT_DIR=$EBROOTPYTHON "
 configopts += "-DCMAKE_SYSROOT='' "
 
 # configopts += "-D_GNU_SOURCE=1"
+
+# disable building the Qt Quick 3D Physics submodule for RISC-V
+if ARCH == 'riscv64':
+    configopts += "-DBUILD_qtquick3dphysics=OFF "
 
 sanity_check_paths = {
     'files': ['bin/qmake6', 'lib/libQt6Core.%s' % SHLIB_EXT, 'lib/libQt6WebEngineCore.%s' % SHLIB_EXT],

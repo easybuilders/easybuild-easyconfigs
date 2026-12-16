@@ -1,0 +1,46 @@
+Add RISC-V-specific Linux syscall definitions for the Chromium sandbox.
+
+The Linux sandbox needs architecture-specific syscall numbers to identify and handle system 
+calls when applying syscall policies. Chromium's existing system headers do not provide the 
+required definitions for RISC-V.
+
+This patch adds riscv64_linux_syscalls.h, including the generic Linux syscall definitions 
+from <asm-generic/unistd.h> and defining the RISC-V-specific system calls:
+
+* __NR_riscv_hwprobe, used to query RISC-V hardware capabilities.
+* __NR_riscv_flush_icache, used to flush the instruction cache.
+
+It also provides a fallback definition for __NR_newfstatat when it is not available in the 
+included headers.
+
+These definitions allow the Chromium Linux sandbox to recognize the relevant RISC-V syscall
+numbers and compile its syscall handling code for riscv64.
+
+Author: julianmorillo
+
+--- /dev/null
++++ b/qtwebengine/src/3rdparty/chromium/sandbox/linux/system_headers/riscv64_linux_syscalls.h
+@@ -0,0 +1,19 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that
++// can be found in the LICENSE file.
++
++#ifndef SANDBOX_LINUX_SYSTEM_HEADERS_RISCV64_LINUX_SYSCALLS_H_
++#define SANDBOX_LINUX_SYSTEM_HEADERS_RISCV64_LINUX_SYSCALLS_H_
++
++#include <asm-generic/unistd.h>
++
++// RISC-V-specific system calls.
++#ifndef __NR_riscv_hwprobe
++#define __NR_riscv_hwprobe (__NR_arch_specific_syscall + 14)
++#endif
++
++#ifndef __NR_riscv_flush_icache
++#define __NR_riscv_flush_icache (__NR_arch_specific_syscall + 15)
++#endif
++
++#ifndef __NR_newfstatat
++#define __NR_newfstatat 79
++#endif
++
++#endif  // SANDBOX_LINUX_SYSTEM_HEADERS_RISCV64_LINUX_SYSCALLS_H_
