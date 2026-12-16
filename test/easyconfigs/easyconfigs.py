@@ -482,7 +482,8 @@ class EasyConfigTest(TestCase):
             ('Graphviz', '-minimal'),
             ('graphviz-python', '-minimal'),
             # allow use of -double suffix for Trilinos and ParMETIS
-            (['Trilinos', 'ParMETIS'], '-double'),
+            ('ParMETIS', '-double'),
+            ('Trilinos', '-double'),
         ]
         for dep_name, version_suffix in filter_variants:
             # always retain at least one dep variant
