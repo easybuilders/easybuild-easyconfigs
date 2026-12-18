@@ -33,6 +33,7 @@ dependencies = [
     ('binutils', '2.45'),
     ('elfutils', '0.195'),
     ('zlib-ng', '2.3.2'),
+    ('zstd', '1.5.7'),
     ('hwloc', '2.13.0'),
     ('GMP', '6.3.0'),
     ('libxml2', '2.15.1'),
@@ -96,14 +97,7 @@ components = [
             {'SPIRV-Headers-0d25db97cb9b8f725e4c95e4553001710e7fc39d.tar.gz':
                 '42d51106cc661928b0e2453fc76ef91169e8feb879fdf5a773626cd64ea6b334'},
         ],
-        'preconfigopts': ' && '.join([
-            'mv %(builddir)s/SPIRV-LLVM-Translator-therock-' + _therock_version
-            + ' %(builddir)s/llvm-project-therock-' + _therock_version
-            + '.src/llvm/projects/spirv-llvm-translator',
-            'mv %(builddir)s/SPIRV-Headers-0d25db97cb9b8f725e4c95e4553001710e7fc39d'
-            + ' %(builddir)s/llvm-project-therock-' + _therock_version + '.src/spirv-headers',
-            'true',
-        ]) + ' && ',
+        # SPIRV sources are moved by the easyblock's configure_step
         'start_dir': f'llvm-project-therock-{_therock_version}.src',
         'bootstrap': True,
         'build_lld': True,
@@ -122,6 +116,8 @@ components = [
             '-DLLVM_ENABLE_ASSERTIONS=OFF',
             '-DLLVM_ENABLE_RTTI=ON',
             '-DLLVM_ENABLE_TERMINFO=OFF',
+            '-DLLVM_ENABLE_ZLIB=ON',
+            '-DLLVM_ENABLE_ZSTD=ON',
             '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
             '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
         ])
@@ -183,6 +179,8 @@ components = [
             '-DLLVM_ENABLE_ASSERTIONS=OFF',
             '-DLLVM_ENABLE_RTTI=ON',
             '-DLLVM_ENABLE_TERMINFO=OFF',
+            '-DLLVM_ENABLE_ZLIB=ON',
+            '-DLLVM_ENABLE_ZSTD=ON',
             '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
             '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
             '-DOPENMP_ENABLE_LIBOMPTARGET=ON',
@@ -198,6 +196,17 @@ components = [
 ]
 
 sanity_check_components = ['llvm-project']
+
+# Workaround for triple mismatch: amdclang++ looks for libclang_rt.builtins.a at x86_64-pc-linux
+# but ROCm-LLVM installs it at x86_64-unknown-linux-gnu. Create symlink to fix this.
+postinstallcmds = [
+    ('CLANG_RT_DIR=%(installdir)s/lib/clang/%(version_major)s/lib && '
+     'if [ -f "$CLANG_RT_DIR/x86_64-unknown-linux-gnu/libclang_rt.builtins.a" ] && '
+     '[ ! -f "$CLANG_RT_DIR/x86_64-pc-linux/libclang_rt.builtins.a" ]; then '
+     'mkdir -p "$CLANG_RT_DIR/x86_64-pc-linux" && '
+     'ln -sf ../x86_64-unknown-linux-gnu/libclang_rt.builtins.a "$CLANG_RT_DIR/x86_64-pc-linux/libclang_rt.builtins.a"; '
+     'fi'),
+]
 
 modextravars = {
     'HIP_DEVICE_LIB_PATH': '%(installdir)s/amdgcn/bitcode',
