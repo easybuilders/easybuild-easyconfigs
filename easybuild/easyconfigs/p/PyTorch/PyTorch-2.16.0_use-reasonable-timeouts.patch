@@ -1,0 +1,65 @@
+Some tests might hang forever and the default timeout will only be set when
+a) --enable-timeout is passed, and
+b) a `.additional_ci_files/test-times.json` exists at the root
+Manually set a timeout of 120min which should be enough for any single test.
+As some tests hang only when run with other tests.
+So use a smallish timeout (20min) for running the whole suite but the full timeout when retrying a single test.
+
+Recontexted for PyTorch 2.16.0: the print statement in run_test_retries was
+refactored into a print_to_file helper in test/run_test.py.
+
+Author: Alexander Grund (TU Dresden)
+diff --git a/test/run_test.py b/test/run_test.py
+index 3f1d71ed18e..74c533a1d61 100755
+--- a/test/run_test.py
++++ b/test/run_test.py
+@@ -782,6 +782,7 @@ def run_test(
+         if options.pytest_xdist_workers is not None and test_file in XDIST_SERIAL_FILES
+         else None
+     )
++    timeout = 60 * 120
+     print_to_stderr(f"Executing {command} ... [{datetime.now()}]")
+ 
+     with ExitStack() as stack:
+@@ -991,6 +992,9 @@ def run_test_retries(
+         print(s, file=output, flush=True)
+ 
+     num_failures = defaultdict(int)
++    small_timeout = min(timeout, 60 * 20)
++    current_timeout = small_timeout # Start with a low timeout
++
+     # pytest keeps cache values under <cache_dir>/v/<key>.
+     cache_dir = REPO_ROOT / ".pytest_cache/v" / STEPCURRENT_CACHE_DIR / stepcurrent_key
+ 
+@@ -1035,7 +1039,7 @@ def run_test_retries(
+             stdout=output,
+             stderr=output,
+             env=env,
+-            timeout=timeout,
++            timeout=current_timeout,
+             retries=0,  # no retries here, we do it ourselves, this is because it handles timeout exceptions well
+             label=test_label,
+         )
+@@ -1080,6 +1084,7 @@ def run_test_retries(
+         if ret_code == 0:
+             # Rerunning the previously failing test succeeded, so now we can
+             # skip it and move on
++            current_timeout = small_timeout  # Continue with small timeout
+             sc_command = f"--scs={stepcurrent_key}"
+             print_to_file(
+                 "Test succeeded in new process, continuing with the rest of the tests"
+@@ -1098,12 +1103,14 @@ def run_test_retries(
+             if not continue_through_error:
+                 print_to_file("Stopping at first consistent failure")
+                 break
++            current_timeout = small_timeout  # Continue with small timeout
+             sc_command = f"--scs={stepcurrent_key}"
+             print_to_file(
+                 "Test failed consistently, "
+                 "continuing with the rest of the tests due to continue-through-error being set"
+             )
+         else:
++            current_timeout = timeout  # Do reruns with full timeout
+             env = try_set_cpp_stack_traces(env, command, set=True)
+             sc_command = f"--rs={stepcurrent_key}"
+             print_to_file("Retrying single test...")
