@@ -1,0 +1,53 @@
+# Based on the work from PR #22700 and #22422
+
+easyblock = 'PythonBundle'
+
+name = 'FEniCS-DOLFINx-Python'
+version = '0.11.0.post0'
+
+homepage = 'https://docs.fenicsproject.org/dolfinx/main/python/'
+description = """
+DOLFINx is the next generation problem solving interface of the FEniCS Project - Python binding.
+"""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+builddependencies = [
+    ('pkgconf', '2.5.1'),
+    ('scikit-build-core', '0.12.2'),
+    ('nanobind', '2.13.0'),
+]
+
+dependencies = [
+    ('Python', '3.14.2'),
+    ('SciPy-bundle', '2026.05'),
+    ('petsc4py', '3.25.0'),
+    ('mpi4py', '4.1.2'),
+    ('slepc4py', '3.25.0'),
+    ('FEniCS-Basix-Python', '0.11.0'),
+    ('FEniCS-FFCx', '0.11.0'),
+    ('FEniCS-UFL', '2026.1.0'),
+    ('FEniCS-DOLFINx', '%(version)s'),
+]
+
+exts_list = [
+    ('fenics-dolfinx', version, {
+        'install_src': './python',
+        'modulename': False,  # Test module inclusion explicitly for clarity
+        'source_urls': ['https://github.com/FEniCS/dolfinx/archive/refs/tags/'],
+        'sources': [
+            {
+                'filename': 'v%(version)s.tar.gz',
+                'alt_location': 'FEniCS-DOLFINx',
+            },
+        ],
+        'checksums': ['47c635cb82a99482d23e2e6bca26c31c9b2297bcad1ab5f5c651541caaaec68f'],
+    }),
+]
+
+sanity_check_commands = [
+    'python -s -c "import dolfinx"',
+    'mpiexec -n 1 python -s -c "from mpi4py import MPI; import dolfinx"',
+]
+
+moduleclass = 'cae'
