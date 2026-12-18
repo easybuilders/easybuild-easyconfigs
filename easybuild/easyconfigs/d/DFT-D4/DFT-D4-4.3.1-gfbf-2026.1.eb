@@ -1,0 +1,47 @@
+easyblock = 'MesonNinja'
+
+name = 'DFT-D4'
+version = '4.3.1'
+
+homepage = 'https://github.com/dftd4/dftd4/'
+description = """Generally Applicable Atomic-Charge Dependent London Dispersion
+Correction."""
+
+citing = '''
+Please use
+$ dftd4 --citation
+for the citations
+'''
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+source_urls = ['https://github.com/dftd4/dftd4/archive/refs/tags/']
+sources = ['v%(version)s.tar.gz']
+checksums = ['01651dd3df06f0875ed4e710ee82f7dcb621edb262d6d22068dea818b915f5da']
+
+builddependencies = [
+    ('CMake', '4.4.5'),
+    ('Ninja', '1.13.2'),
+    ('Meson', '1.10.2'),
+    ('pkgconf', '2.5.1'),
+]
+
+dependencies = [
+    ('Python', '3.14.2'),
+    ('cffi', '2.0.0'),
+    ('multicharge', '0.6.0'),  # also provides mstore 0.3.0 and mctc-lib 0.5.1 (required by DFT-D4)
+]
+
+configopts = '-Dpython=true -Dapi_v2=true '
+# meson rpathing does not like openblas
+configopts += '-Dlapack=custom -Dcustom_libraries=flexiblas '
+
+sanity_check_paths = {
+    'files': ['bin/dftd4', 'lib/libdftd4.a', 'lib/libdftd4.%s' % SHLIB_EXT,
+              'include/dftd4/gcc-15.2.0/dftd4.mod'],
+    'dirs': [],
+}
+
+sanity_check_commands = ["dftd4 --version"]
+
+moduleclass = 'chem'
