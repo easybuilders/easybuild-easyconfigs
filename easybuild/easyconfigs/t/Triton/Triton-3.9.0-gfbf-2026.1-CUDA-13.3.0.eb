@@ -1,0 +1,157 @@
+easyblock = 'PythonBundle'
+
+name = 'Triton'
+version = '3.9.0'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://triton-lang.org/'
+description = """Triton is a language and compiler for parallel programming. It aims to provide a
+Python-based programming environment for productively writing custom DNN compute
+kernels capable of running at maximal throughput on modern GPU hardware."""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+builddependencies = [
+    ('CMake', '4.2.1'),
+    ('Ninja', '1.13.2'),
+    ('nlohmann_json', '3.12.0'),
+    ('git', '2.52.0'),
+    ('libxml2', '2.15.1'),
+    ('lit', '18.1.8'),
+    ('ncurses', '6.6'),
+    # Triton >= 3.9.0 uses nanobind instead of pybind11, see pyproject.toml
+    ('nanobind', '2.13.0'),
+]
+dependencies = [
+    ('CUDA', '13.3.0', '', SYSTEM),
+    ('Python', '3.14.2'),
+    ('Python-bundle-PyPI', '2026.04'),
+    ('SciPy-bundle', '2026.05'),
+    ('Z3', '4.15.4'),
+    ('zlib', '2.3.2'),
+]
+
+local_arch = {"arm64": "sbsa", "aarch64": "sbsa"}.get(ARCH, ARCH)
+
+components = [
+    # Hash from cmake/llvm-info.json
+    ('LLVM', 'b010a18d2b648cab83c83967ff26b8fde11acdc6', {
+        'easyblock': 'CMakeNinja',
+        'source_urls': ['https://github.com/llvm/llvm-project/archive/'],
+        'sources': [{
+            'download_filename': '%(version)s.tar.gz',
+            'filename': 'llvm-project-%(version)s.tar.gz',
+        }],
+        'checksums': ['eaad2e6d8fd2fca75b0c1dc27ce7662d059a3307e1e73251b200c1f69adc3a7c'],
+        'start_dir': 'llvm-project-%(version)s',
+        'separate_build_dir': 'llvm_build_dir',
+        'configopts': ' '.join([
+            # Reduce dependencies
+            '-DLLVM_ENABLE_BINDINGS=OFF',  # Requires OCAML
+            '-DLLVM_ENABLE_LIBEDIT=OFF',
+            '-DLLVM_ENABLE_ZSTD=OFF',
+            # See https://github.com/triton-lang/triton/blob/develop/scripts/build-llvm-project.sh
+            # ('clang' is deliberately not included in LLVM_ENABLE_PROJECTS, it is only
+            # needed to build the optional GSan runtime (TRITON_BUILD_NVIDIA_GSAN_RUNTIME),
+            # which requires clang++ anyway (TRITON_BUILD_WITH_CLANG_LLD))
+            '-DCMAKE_BUILD_TYPE="Release"',
+            '-DLLVM_CCACHE_BUILD=OFF',
+            '-DLLVM_ENABLE_ASSERTIONS=ON',
+            '-DLLVM_OPTIMIZED_TABLEGEN=ON',
+            '-DMLIR_ENABLE_BINDINGS_PYTHON=OFF',
+            '-DLLVM_TARGETS_TO_BUILD="Native;NVPTX;AMDGPU"',
+            '-DLLVM_ENABLE_PROJECTS="mlir;llvm;lld"',
+            # Triton copies bin/FileCheck from the LLVM build directory into the wheel
+            '-DLLVM_BUILD_UTILS=ON',
+        ]),
+        'srcdir': 'llvm',
+        'skipsteps': ['install'],
+    }),
+    # Use the versions pinned by Triton, see this file using the right tag instead of 'main':
+    # https://github.com/triton-lang/triton/blob/main/cmake/nvidia-toolchain-version.json
+    # ("ptxas": "12.9.86", "ptxas-blackwell": "13.4.59"; ptxas-blackwell is used for sm_90 and newer)
+    # Check https://developer.download.nvidia.com/compute/cuda/redist for the latest version of redistrib_*.json.
+    # Generate checksums with:
+    #   wget -O- https://developer.download.nvidia.com/compute/cuda/redist/redistrib_12.9.2.json | \
+    #     jq -r '.cuda_nvcc | to_entries[] | select(.value | type=="object") | "'\
+    #     \''" + (.value.relative_path | split("/")[-1]) + "'\'': '\''" + .value.sha256 + "'\'',"'
+    # (ptxas-blackwell 13.4.59 is shipped in redistrib_13.4.1.json)
+    ('CUDA-NVCC', '12.9.86', {
+        'easyblock': 'MakeCp',
+        'source_urls': [f'https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/linux-{local_arch}'],
+        'sources': [
+            f'cuda_nvcc-linux-{local_arch}-%(version)s-archive.tar.xz',
+            f'cuda_nvcc-linux-{local_arch}-13.4.59-archive.tar.xz',
+        ],
+        'checksums': [
+            {
+                'cuda_nvcc-linux-x86_64-12.9.86-archive.tar.xz':
+                '7a1a5b652e5ef85c82b721d10672fc9a2dbaab44e9bd3c65a69517bf53998c35',
+                'cuda_nvcc-linux-sbsa-12.9.86-archive.tar.xz':
+                '0aa1fce92dbae76c059c27eefb9d0ffb58e1291151e44ff7c7f1fc2dd9376c0d',
+            },
+            {
+                'cuda_nvcc-linux-x86_64-13.4.59-archive.tar.xz':
+                '0c08d1df80b5d0bd081778d392446ab50a6a54b047c0136b39c8dbfdf2cfed3f',
+                'cuda_nvcc-linux-sbsa-13.4.59-archive.tar.xz':
+                '8b98a77f0a4b34bf4eee30154ceb3dc9d4099129f886ed42d7d49c2c969514bc',
+            },
+        ],
+        'skipsteps': ['build'],
+        'files_to_copy': [([
+            ('cuda_nvcc-linux*-12.9.86-archive/bin/ptxas', 'ptxas'),
+            ('cuda_nvcc-linux*-13.4.59-archive/bin/ptxas', 'ptxas-blackwell'),
+        ], 'tools')],
+    }),
+]
+
+local_preinstallopts = ' '.join([
+    "TRITON_HOME='%(builddir)s/triton_home'",
+    'TRITON_OFFLINE_BUILD=1',
+    'TRITON_PTXAS_PATH="%(installdir)s/tools/ptxas"',
+    'TRITON_PTXAS_BLACKWELL_PATH="%(installdir)s/tools/ptxas-blackwell"',
+    'TRITON_CUOBJDUMP_PATH="$CUDA_HOME/bin/cuobjdump"',
+    'TRITON_NVDISASM_PATH="$CUDA_HOME/bin/nvdisasm"',
+    'LLVM_SYSPATH="%(builddir)s/llvm_build_dir"',
+    'JSON_SYSPATH="$EBROOTNLOHMANN_JSON"',
+    'MAX_JOBS=%(parallel)s',
+    # Build type
+    'DEBUG=0 REL_WITH_DEB_INFO=0 TRITON_REL_BUILD_WITH_ASSERTS=1',
+    "TRITON_APPEND_CMAKE_ARGS='-DCMAKE_VERBOSE_MAKEFILE:BOOL=ON'",
+]) + ' '
+
+exts_list = [
+    (name, version, {
+        # make pip print output of cmake
+        'installopts': "-v ",
+        # ensure that libdevice.10.bc from $EBROOTCUDA/nvvm/libdevice is used:
+        'postinstallcmds': [
+            'rm -rf %(installdir)s/lib/python%(pyshortver)s/site-packages/triton/backends/nvidia/lib/libdevice.10.bc'
+        ],
+        'preinstallopts': local_preinstallopts,
+        'source_urls': ['https://github.com/triton-lang/triton/archive/'],
+        'sources': [V_VERSION_TAR_GZ],
+        'checksums': ['78fc9ff4403a856dce609c8529b6f341a7aaf331c2582ed7167949b40f864cd5'],
+    }),
+]
+
+postinstallpatches = [('triton_test.py', 'test/triton_test.py')]
+
+checksums = [
+    {'triton_test.py': '0d8b4556a76268b000d6023a1abaee801d179db3aed51e781c06854858490cc8'},
+]
+
+sanity_check_commands = ['TRITON_HOME=$TMPDIR/eb-triton_home '
+                         'python %(installdir)s/test/triton_test.py %(cuda_compute_capabilities)s']
+
+modextrapaths = {
+    'TRITON_PTXAS_PATH': 'tools/ptxas',
+    'TRITON_PTXAS_BLACKWELL_PATH': 'tools/ptxas-blackwell',
+}
+modextravars = {
+    # Search for "_path_to_binary" in Triton sources
+    'TRITON_CUOBJDUMP_PATH': '$CUDA_HOME/bin/cuobjdump',
+    'TRITON_LIBDEVICE_PATH': '$CUDA_HOME/nvvm/libdevice/libdevice.10.bc',
+}
+
+moduleclass = 'devel'
