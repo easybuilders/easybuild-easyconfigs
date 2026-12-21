@@ -91,9 +91,9 @@ components = [
         'skip_all_tests': True,
         'skip_sanitizer_tests': True,
         'build_shared_libs': True,
+        'assertions': False,
+        'enable_rtti': True,
         'configopts': ' '.join([
-            '-DLLVM_ENABLE_ASSERTIONS=OFF',
-            '-DLLVM_ENABLE_RTTI=ON',
             '-DLLVM_ENABLE_TERMINFO=OFF',
             '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
         ])
@@ -122,7 +122,8 @@ components = [
                 local_rocm_systems_checksum},
         ],
         'prebuildopts': 'export ROCM_PATH=%(installdir)s && ',
-        'configopts': local_common_cmake_configopts + ' -DBUILD_SHARED_LIBS=ON',
+        'build_shared_libs': True,
+        'configopts': local_common_cmake_configopts,
     }),
     ('aomp-extras', 'rocm-%s' % _rocm_version, {
         'configopts':
@@ -162,17 +163,16 @@ components = [
         'skip_all_tests': True,
         'skip_sanitizer_tests': True,
         'build_shared_libs': True,
+        'assertions': False,
+        'enable_rtti': True,
         'configopts': ' '.join([
-            '-DLLVM_ENABLE_ASSERTIONS=OFF',
-            '-DLLVM_ENABLE_RTTI=ON',
             '-DLLVM_ENABLE_TERMINFO=OFF',
             '-DLIBOMPTARGET_BUILD_DEVICE_FORTRT=ON',
             '-DFLANG_RUNTIME_F128_MATH_LIB=libquadmath',
-            '-DOPENMP_ENABLE_LIBOMPTARGET=ON',
-            '-DLIBOMPTARGET_ENABLE_DEBUG=ON',
+            # OPENMP_ENABLE_LIBOMPTARGET, LLVM_RUNTIME_TARGETS, and
+            # RUNTIMES_amdgcn-amd-amdhsa_LLVM_ENABLE_RUNTIMES are set by the easyblock
+            # when build_openmp_offload=True
             '-DLIBOMPTARGET_NO_SANITIZER_AMDGPU=ON',
-            '-DLLVM_RUNTIME_TARGETS="default;amdgcn-amd-amdhsa"',
-            '-DRUNTIMES_amdgcn-amd-amdhsa_LLVM_ENABLE_RUNTIMES=openmp',
             '-DRUNTIMES_amdgcn-amd-amdhsa_LLVM_ENABLE_PER_TARGET_RUNTIME_DIR=ON',
         ])
     }),
