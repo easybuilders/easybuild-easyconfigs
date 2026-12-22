@@ -1,0 +1,153 @@
+Scilab 2025.1 adds JNI directories to java.library.path by reflection on JDK-17 internals
+(NativeLibraries$LibraryPaths.USER_PATHS), which fails on Java 21: no Scilab JNI library can be loaded.
+Backport of the upstream fix from Scilab 2027.0.0: ScilabClassLoader.findLibrary() searches the registered directories.
+author: Simon Pinches (ITER Organization)
+diff -ruN a/scilab/modules/jvm/src/java/org/scilab/modules/jvm/LibraryPath.java b/scilab/modules/jvm/src/java/org/scilab/modules/jvm/LibraryPath.java
+--- a/scilab/modules/jvm/src/java/org/scilab/modules/jvm/LibraryPath.java	2026-12-03 07:50:01.912367908 +0100
++++ b/scilab/modules/jvm/src/java/org/scilab/modules/jvm/LibraryPath.java	2026-12-03 07:50:01.915367967 +0100
+@@ -3,7 +3,7 @@
+  * Scilab ( https://www.scilab.org/ ) - This file is part of Scilab
+  * Copyright (C) INRIA - Allan CORNET
+  * Copyright (C) 2012 - 2016 - Scilab Enterprises
+- * Copyright (C) 2023 - Dassault Systèmes S.E. - Vincent COUVERT
++ * Copyright (C) 2023-2026 - Dassault Systèmes S.E. - Vincent COUVERT
+  *
+  * This file is hereby licensed under the terms of the GNU GPL v2.0,
+  * pursuant to article 5.3.4 of the CeCILL v.2.1.
+@@ -19,13 +19,6 @@
+ 
+ import java.io.File;
+ import java.io.IOException;
+-import java.lang.invoke.MethodHandles;
+-import java.lang.invoke.VarHandle;
+-import java.lang.reflect.Field;
+-import java.lang.reflect.Modifier;
+-import java.util.Arrays;
+-
+-import jdk.internal.loader.NativeLibraries;
+ 
+ /**
+  * LibraryPath to overload java.library.path.
+@@ -64,31 +57,17 @@
+      */
+     public static void addPath(final String p) throws IOException {
+         if (!pathAlreadyExists(System.getProperty(JAVALIBRARYPATH), p)) {
++            /* Update the java.library.path system property so that
++             * the Scilab javalibrarypath() function keeps reporting the expected value.
++             */
+             /* The order matter here... see bug #4022 */
+             String newLibPath = System.getProperty(JAVALIBRARYPATH) + File.pathSeparator + p;
+             System.setProperty(JAVALIBRARYPATH, newLibPath);
+-            try {
+-            	/* Enable modifications on USER_PATHS field in LibraryPaths class */
+-            	final Class<?>[] declClassArr = NativeLibraries.class.getDeclaredClasses();
+-            	final Class<?> libraryPaths = Arrays.stream(declClassArr).filter(klass -> klass.getSimpleName().equals("LibraryPaths")).findFirst().get();
+-            	final Field field = libraryPaths.getDeclaredField("USER_PATHS");
+-            	final MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(Field.class, MethodHandles.lookup());
+-            	final VarHandle varHandle = lookup.findVarHandle(Field.class, "modifiers", int.class);
+-            	varHandle.set(field, field.getModifiers() & ~Modifier.FINAL);
+-            	field.setAccessible(true);
+-            	
+-            	/* Update field by adding new path to current value */
+-            	String[] paths = (String[])field.get(null);
+-                String[] newPaths = new String[paths.length+1];
+-                System.arraycopy(paths, 0, newPaths, 0, paths.length);
+-                newPaths[paths.length] = p;
+-                field.set(null, newPaths);
+-                
+-            } catch (NoSuchFieldException e) {
+-        		throw new IOException("Error NoSuchFieldException, could not add path to " + JAVALIBRARYPATH);
+-            } catch (IllegalAccessException e) {
+-                throw new IOException("Error IllegalAccessException, could not add path to " + JAVALIBRARYPATH);
+-            }
++
++            /* Register the directory so that ScilabClassLoader.findLibrary() can
++             * resolve native libraries loaded through System.loadLibrary().
++             */
++            ScilabClassLoader.addNativeLibrarySearchPath(p);
+         }
+     }
+ 
+diff -ruN a/scilab/modules/jvm/src/java/org/scilab/modules/jvm/ScilabClassLoader.java b/scilab/modules/jvm/src/java/org/scilab/modules/jvm/ScilabClassLoader.java
+--- a/scilab/modules/jvm/src/java/org/scilab/modules/jvm/ScilabClassLoader.java	2026-12-03 07:50:01.918368026 +0100
++++ b/scilab/modules/jvm/src/java/org/scilab/modules/jvm/ScilabClassLoader.java	2026-12-03 07:50:01.921368086 +0100
+@@ -1,6 +1,6 @@
+ /*
+  * Scilab ( https://www.scilab.org/ ) - This file is part of Scilab
+- * Copyright (C) 2023 - Dassault Systèmes S.E. - Vincent COUVERT
++ * Copyright (C) 2023-2026 - Dassault Systèmes S.E. - Vincent COUVERT
+  *
+  * This file is hereby licensed under the terms of the GNU GPL v2.0,
+  * pursuant to article 5.3.4 of the CeCILL v.2.1.
+@@ -13,14 +13,23 @@
+ 
+ package org.scilab.modules.jvm;
+ 
++import java.io.File;
+ import java.net.MalformedURLException;
+ import java.net.URL;
+ import java.net.URLClassLoader;
+ import java.nio.file.Paths;
++import java.util.List;
++import java.util.concurrent.CopyOnWriteArrayList;
+ 
+ public class ScilabClassLoader extends URLClassLoader {
+ 
+ 	/**
++	 * Directories searched for native libraries when a class loaded by this
++	 * class loader calls System.loadLibrary(name).
++	 */
++	private static final List<String> nativeSearchPaths = new CopyOnWriteArrayList<>();
++
++	/**
+ 	 * Constructor with one parameter of {@link ClassLoader} type
+ 	 * Needed to be able to pass this class as parameter to the JVM (-Djava.class.loader=...)
+ 	 * @param parent parent class loader
+@@ -28,7 +37,35 @@
+ 	public ScilabClassLoader(ClassLoader parent) {
+ 		super(new URL[0], parent);
+ 	}
+-	
++
++	/**
++	 * Register a directory to be searched for native libraries.
++	 * @param path directory to add
++	 */
++	public static void addNativeLibrarySearchPath(String path) {
++		if (path != null && !nativeSearchPaths.contains(path)) {
++			nativeSearchPaths.add(path);
++		}
++	}
++
++	/**
++	 * Called by the JVM when System.loadLibrary(libname) is invoked from a class
++	 * loaded by this class loader, before falling back on java.library.path.
++	 * @param libname the platform-independent library name (e.g. "scilocalization")
++	 * @return the absolute path of the library if found, null otherwise
++	 */
++	@Override
++	protected String findLibrary(String libname) {
++		String mapped = System.mapLibraryName(libname);
++		for (String dir : nativeSearchPaths) {
++			File f = new File(dir, mapped);
++			if (f.isFile()) {
++				return f.getAbsolutePath();
++			}
++		}
++		return super.findLibrary(libname);
++	}
++
+ 	/**
+ 	 * Give access to protected {@link URLClassLoader#addURL(URL)}
+ 	 * This avoid to use reflection in {@link ClassPath#addURL(URL, int)}
+@@ -41,9 +78,8 @@
+ 	 * Method used to load a class
+ 	 * @param name the name of the class to be loaded
+ 	 */
+-	@SuppressWarnings({ "unchecked", "rawtypes" })
+ 	@Override
+-	public Class loadClass(String name) throws ClassNotFoundException {
++	public Class<?> loadClass(String name) throws ClassNotFoundException {
+ 		return super.loadClass(name);
+ 	}
+ 
