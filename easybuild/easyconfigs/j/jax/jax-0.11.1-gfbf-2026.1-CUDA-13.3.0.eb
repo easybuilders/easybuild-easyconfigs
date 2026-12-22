@@ -1,0 +1,147 @@
+# This file is an EasyBuild reciPY as per https://github.com/easybuilders/easybuild
+# Author: Denis Kristak
+# Updated by: Alex Domingo (Vrije Universiteit Brussel)
+# Updated by: Thomas Hoffmann (EMBL Heidelberg)
+# Updated by: Pavel Tománek (UGent/INUITS)
+
+easyblock = 'PythonBundle'
+
+name = 'jax'
+version = '0.11.1'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://jax.readthedocs.io/'
+description = """Composable transformations of Python+NumPy programs:
+differentiate, vectorize, JIT to GPU/TPU, and more"""
+
+toolchain = {'name': 'gfbf', 'version': '2026.1'}
+
+builddependencies = [
+    ('Bazel', '7.7.0', '-Java-21'),
+    ('LLVM', '21.1.8'),
+]
+dependencies = [
+    ('CUDA', '13.3.0', '', SYSTEM),
+    ('cuDNN', '9.23.0.39', versionsuffix, SYSTEM),
+    ('UCX-CUDA', '1.20.0', versionsuffix),
+    ('NCCL', '2.30.4', versionsuffix),
+    ('Python', '3.14.2'),
+    ('Python-bundle-PyPI', '2026.04'),
+    ('SciPy-bundle', '2026.05'),
+    ('absl-py', '2.4.0'),
+    ('flatbuffers-python', '25.12.19'),
+    ('ml_dtypes', '0.5.4'),
+    ('hypothesis', '6.153.2'),
+    ('zlib', '2.3.2'),
+    ('opt-einsum', '3.4.0'),
+]
+
+# downloading xla  tarball to avoid that Bazel downloads it during the build
+# note: following commits *must* be the exact same ones used upstream
+# XLA_COMMIT from jax-jaxlib: third_party/xla/revision.bzl
+_xla_commit = 'dcf304bc5dca1932b99f740b911dbd73631a1a69'
+
+# Use sources downloaded by EasyBuild
+_jaxlib_buildopts = '--bazel_options="--distdir=%(builddir)s/archives" '
+
+if ARCH == 'aarch64':
+    _jaxlib_buildopts += ' --bazel_options="--@compute_library//:arch=armv8.2-a+fp16" '
+
+# create wheels for jaxlib and install it
+_jaxlib_buildopts += '--wheels=jaxlib '
+
+# use local Clang/LLVM for the JAX/XLA Bazel build
+_jaxlib_buildopts += '--clang_path=$EBROOTLLVM/bin/clang '
+
+# fix jaxlib version
+_jaxlib_buildopts += '--bazel_options="--action_env=JAXLIB_RELEASE" '
+_jaxlib_buildopts += '--bazel_options="--repo_env=ML_WHEEL_TYPE=release" '
+
+_prebuildopts = 'export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1; '
+
+components = [
+    ('jaxlib', version, {
+        'sources': [
+            {
+                'source_urls': ['https://github.com/google/jax/archive/'],
+                'filename': 'jax-v%(version)s.tar.gz',
+            },
+            {
+                'source_urls': ['https://github.com/openxla/xla/archive/'],
+                'download_filename': f'{_xla_commit}.tar.gz',
+                'filename': f'xla-{_xla_commit[:8]}.tar.gz',
+                'extract_cmd': 'mkdir -p %(builddir)s/archives && cp %s %(builddir)s/archives',
+            },
+        ],
+        'checksums': [
+            {'jax-v0.11.1.tar.gz':
+             'ef9826243bcb8eae6d39ac71580bb39154fbeca51b40c2371aab5db1a797dfb4'},
+            {'xla-dcf304bc.tar.gz':
+             '4c89ecfff5a662a6edfb4e2d403fedf55be40a3a0079e3c2f8ba47b37c16eaab'},
+        ],
+        'start_dir': f'jax-jax-v{version}',
+        # fix jaxlib version - removes .dev suffix
+        'prebuildopts': ' '.join(['export JAXLIB_RELEASE=%(version)s && ', _prebuildopts]),
+        'buildopts': _jaxlib_buildopts,
+    }),
+]
+
+_failing_tests = [
+    # Fails on systems where non-CPU backends/plugins are visible for a CPU-only build
+    'tests/api_test.py::BackendsTest::test_no_backend_warning_on_cpu_if_platform_specified',
+    # Tests run from the source tree, so `import jax` reports the source-tree
+    # .dev version even though the installed package metadata/version is 0.11.1
+    'tests/version_test.py',
+    # CPU numerical edge-case failure: jax.numpy.sinc(complex64) returns
+    # nan+nanj for -inf+0j, matching NumPy/mpmath and sin(pi*x)/(pi*x),
+    # while the upstream test expects 0j
+    'tests/lax_test.py::FunctionAccuracyTest::testSuccessOnComplexPlane_sinc_complex64',
+    # Subprocess logging tests are polluted by fake path-based PJRT plugin
+    # discovery: /path/pjrt_plugin_name1.so
+    'tests/logging_test.py::LoggingTest::test_subprocess_stderr_debug_logging',
+    'tests/logging_test.py::LoggingTest::test_subprocess_stderr_info_logging',
+    'tests/logging_test.py::LoggingTest::test_subprocess_toggling_logging_level',
+    # Hangs in CPU-only EasyBuild test environment
+    'tests/pallas/tpu_pallas_interpret_test.py',
+    # Fails with "can't serialize"
+    'tests/random_impl_test.py',
+]
+
+# Use at most 4 pytest-xdist workers. More workers were unstable for this
+# heavy JAX test suite, but avoid oversubscribing small jobs
+_jax_test_workers = '$(( %(parallel)s > 8 ? 4 : (%(parallel)s + 1) / 2 ))'
+
+_runtest_cmd1 = (
+    f'pytest -n {_jax_test_workers} '
+    '-vv -ra --tb=short --durations=100 '
+    '--max-worker-restart=0 '
+    '--dist=loadscope '
+    + ' '.join(f'--deselect={test}' for test in _failing_tests)
+    + ' tests'
+)
+
+# retry randomly failing tests
+_runtest_cmd = ' '.join([_runtest_cmd1, '||', _runtest_cmd1, '--last-failed'])
+
+exts_list = [
+    (name, version, {
+        # JAX_RELEASE makes jax/version.py report the clean version
+        # ("0.11.1") instead of "0.11.1.dev<date>", which would otherwise
+        # fail downstream `jax>=0.11.1` pip checks. Must be in preinstallopts
+        # since PythonPackage runs `pip install .` at the install step
+        'preinstallopts': 'export JAX_RELEASE=%(version)s && ',
+        'pretestopts': _prebuildopts + 'export JAX_PLATFORMS=cpu; ',
+        'testinstall': True,
+        'runtest': _runtest_cmd,
+        'sources': [{
+            'source_urls': ['https://github.com/google/jax/archive/'],
+            'filename': '%(name)s-v%(version)s.tar.gz',
+        }],
+        'checksums': [
+            {'jax-v0.11.1.tar.gz':
+             'ef9826243bcb8eae6d39ac71580bb39154fbeca51b40c2371aab5db1a797dfb4'},
+        ],
+    }),
+]
+
+moduleclass = 'ai'
