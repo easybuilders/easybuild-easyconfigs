@@ -481,6 +481,9 @@ class EasyConfigTest(TestCase):
             # allow Graphviz coexistence by ignoring the -minimal variant when both exist
             ('Graphviz', '-minimal'),
             ('graphviz-python', '-minimal'),
+            # allow use of -double suffix for Trilinos and ParMETIS
+            ('ParMETIS', '-double'),
+            # ('Trilinos', '-double'),
         ]
         for dep_name, version_suffix in filter_variants:
             # always retain at least one dep variant
