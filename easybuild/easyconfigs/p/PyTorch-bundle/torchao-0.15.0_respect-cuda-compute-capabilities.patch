@@ -1,0 +1,56 @@
+# Author: Ehsan Moravveji (VSC - KU Leuven)
+# Purpose: Letting torchao build GPU artifacts on Ampere (e.g. A100) GPUs when the
+#          CUDA version is more recent than 12.6+
+# AI disclaimer: Claude Haiku 4.5 is used to inspect and solve the issue
+
+--- a/setup.py
++++ b/setup.py
+@@ -299,10 +299,48 @@
+         return None
+ 
+ 
++
++def _get_cuda_arch_flags():
++    """Get CUDA architecture flags from environment or build system.
++
++    Returns:
++        List of CUDA architecture flags, or None if not set.
++    """
++    import os
++    flags = os.environ.get('CUDA_ARCH_FLAGS')
++    if flags:
++        return flags.split()
++    return None
++
++
+ def get_cutlass_build_flags():
+     """Determine which CUTLASS kernels to build based on CUDA version.
++
++    Respects --cuda-compute-capabilities flag from build system (e.g., EasyBuild).
++    Priority:
++    1. Explicit compute capabilities from build flags (highest priority)
++    2. CUDA version detection (fallback)
++
++    Returns: (build_sm90a, build_sm100a)
++    Note: SM80 (Ampere/A100) is handled separately in the main extension.
+     SM90a: CUDA 12.6+, SM100a: CUDA 12.8+
+     """
++    cuda_arch_flags = _get_cuda_arch_flags()
++    if cuda_arch_flags:
++        build_sm90a = any(
++            "-gencode=arch=compute_90a,code=sm_90a" in flag
++            or "90a" in flag
++            for flag in cuda_arch_flags
++        )
++        build_sm100a = any(
++            "-gencode=arch=compute_100a,code=sm_100a" in flag
++            or "100a" in flag
++            for flag in cuda_arch_flags
++        )
++        if build_sm90a or build_sm100a:
++            print(f"Building with explicit CUDA compute capabilities")
++        return build_sm90a, build_sm100a
++
+     # Try nvcc then torch version
+     cuda_version = get_cuda_version_from_nvcc() or torch.version.cuda
+ 
