@@ -9,11 +9,28 @@ description = """A high-level Parallel I/O Library for structured grid applicati
 toolchain = {'name': 'gompi', 'version': '2026.1'}
 toolchainopts = {'usempi': True}
 
+# the build clones genf90 and CMake_Fortran_utils from GitHub unless their location is specified
+local_genf90_tag = 'genf90_200608'  # same as GIT_TAG in src/flib/CMakeLists.txt
+local_cmake_utils_commit = '05ff8d8e4c88786e94a02c853d3ff921113d785c'
+
 source_urls = ['https://github.com/NCAR/ParallelIO/archive/']
-sources = ['pio%s.tar.gz' % '_'.join(version.split('.'))]
+sources = [
+    'pio%s.tar.gz' % '_'.join(version.split('.')),
+    {
+        'source_urls': ['https://github.com/PARALLELIO/genf90/archive/'],
+        'filename': f'{local_genf90_tag}.tar.gz',
+    },
+    {
+        'source_urls': ['https://github.com/CESM-Development/CMake_Fortran_utils/archive/'],
+        'download_filename': f'{local_cmake_utils_commit}.tar.gz',
+        'filename': 'CMake_Fortran_utils-20201030.tar.gz',
+    },
+]
 patches = ['ParallelIO-2.7.0_fix-pnetcdf-linking.patch']
 checksums = [
     {'pio2_7_0.tar.gz': 'cce83743156ae723e7890931c2b48dcfe7ea8a276962dc4429f839d8f58d4a5a'},
+    {'genf90_200608.tar.gz': 'b39a560de70fe1043930c3f2e873b207b7e3950ed8f8a927753be0f795f59f35'},
+    {'CMake_Fortran_utils-20201030.tar.gz': '3f01fdcfc983237432a934c08ac775dc5a7124893d521abce51cfe5ee4b7a7fc'},
     {'ParallelIO-2.7.0_fix-pnetcdf-linking.patch': '6091baf7ac2b6831468200c7f60fa696a110a34de6062965fa4973baf7a0c8a2'},
 ]
 
@@ -29,8 +46,12 @@ dependencies = [
     ('PnetCDF', '1.14.1'),
 ]
 
+offline = True
+
 configopts = "-DPIO_ENABLE_TIMING=OFF "
 configopts += "-DNETCDF_DIR=$EBROOTNETCDF -DPNETCDF_DIR=$EBROOTPNETCDF "
+configopts += f"-DGENF90_PATH=%(builddir)s/genf90-{local_genf90_tag} "
+configopts += f"-DUSER_CMAKE_MODULE_PATH=%(builddir)s/CMake_Fortran_utils-{local_cmake_utils_commit} "
 
 sanity_check_paths = {
     'files': ['lib/libpiof.a', 'include/pio.mod'],
