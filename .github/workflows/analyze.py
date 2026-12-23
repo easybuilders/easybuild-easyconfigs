@@ -54,7 +54,9 @@ target_commit = gitrepo.commit('origin/' + base_branch_name)
 print('Target commit ref:', target_commit)
 merge_commit = gitrepo.head.commit
 print('Merge commit:', merge_commit)
-pr_diff = target_commit.diff(merge_commit)
+merge_base = gitrepo.merge_base(target_commit, merge_commit)[0]
+print('Merge base:', merge_base)
+pr_diff = merge_base.diff(merge_commit)
 
 new_ecs, changed_ecs = pr_ecs(pr_diff)
 modified_workflow = any(item.a_path.startswith('.github/workflows/') for item in pr_diff)
