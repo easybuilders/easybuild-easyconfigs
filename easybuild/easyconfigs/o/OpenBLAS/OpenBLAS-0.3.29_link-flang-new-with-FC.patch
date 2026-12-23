@@ -1,0 +1,39 @@
+Link the OpenBLAS shared library with $(FC) instead of $(CC) when building with LLVM flang ('flang-new', 'amdflang').
+
+OpenBLAS identifies LLVM flang as F_COMPILER=FLANGNEW. In exports/Makefile, only F_COMPILER=INTEL and F_COMPILER=FLANG
+(classic flang) link libopenblas.so with $(FC). FLANGNEW falls through to the default case, which uses $(CC). The C
+compiler driver does not add the Fortran runtime libraries to the link line, so the resulting libopenblas.so has
+undefined Fortran runtime symbols (this shows up as a failing numpy test in SciPy-bundle).
+Linking with $(FC) lets the Fortran compiler driver add the Fortran runtime itself.
+
+First encountered in:
+https://github.com/easybuilders/easybuild-easyconfigs/pull/27677#issuecomment-7767872732
+
+This patch is a backport of the upstream OpenBLAS commit ebcab9097674f35c1fd7d87fee79875e4703ccab, merged through
+https://github.com/OpenMathLib/OpenBLAS/pull/5138
+It is first included in OpenBLAS 0.3.30, so it is only needed for OpenBLAS 0.3.29 (and older, if they get LLVM flang
+support).
+
+From ebcab9097674f35c1fd7d87fee79875e4703ccab Mon Sep 17 00:00:00 2001
+From: Martin Kroeker <martin@ruby.chemie.uni-freiburg.de>
+Date: Mon, 17 Feb 2025 23:12:58 +0100
+Subject: [PATCH] Handle flang-new runtime library linking on Linux like
+ classic-flang
+
+---
+ exports/Makefile | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/exports/Makefile b/exports/Makefile
+index 668a4866e8..04fc64cfe0 100644
+--- a/exports/Makefile
++++ b/exports/Makefile
+@@ -197,7 +197,7 @@ ifeq ($(F_COMPILER), INTEL)
+ 	-Wl,--whole-archive $< -Wl,--no-whole-archive \
+ 	-Wl,-soname,$(INTERNALNAME) $(EXTRALIB)
+ 	$(CC) $(CFLAGS) $(LDFLAGS) -w -o linktest linktest.c ../$(LIBSONAME) $(FEXTRALIB) && echo OK.
+-else ifeq ($(F_COMPILER), FLANG)
++else ifeq ($(F_COMPILER), $(filter $(F_COMPILER),FLANG FLANGNEW))
+ 	$(FC) $(FFLAGS) $(LDFLAGS) -shared -o ../$(LIBSONAME) \
+ 	-Wl,--whole-archive $< -Wl,--no-whole-archive \
+ 	-Wl,-soname,$(INTERNALNAME) $(EXTRALIB)

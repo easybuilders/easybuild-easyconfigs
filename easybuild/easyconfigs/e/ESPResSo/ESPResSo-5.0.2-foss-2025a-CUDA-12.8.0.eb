@@ -1,0 +1,60 @@
+name = 'ESPResSo'
+version = '5.0.2'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://espressomd.org/wordpress'
+description = """A software package for Molecular Dynamics and Monte Carlo
+simulations of bead-spring models, with electrostatics, magnetostatics,
+hydrodynamics and reaction-diffusion-advection solvers."""
+
+sources = [
+    {
+        'source_urls': ['https://github.com/espressomd/espresso/archive/'],
+        'filename': 'espresso-%(version)s.tar.gz',
+        'download_filename': '%(version)s.tar.gz',
+    },
+    {
+        'source_urls': ['https://github.com/lssfau/walberla/archive/'],
+        # using specific waLBerla commit, because most recent release (v7.2) is missing bugfixes that prevent packaging
+        'filename': 'walberla-3247aa73.tar.gz',
+        'download_filename': '3247aa73.tar.gz',
+    },
+]
+checksums = [
+    {'espresso-5.0.2.tar.gz': '645f4a18ec7ddac82fc2bfa7fcbfe493196cf0d3c5ea59c32d60111bf3e8c645'},
+    {'walberla-3247aa73.tar.gz': ('8d0c56722670e233d791bf735e91d578570c7e90b9b561e225e38179e2417c0c',
+                                  'd297b462e9ad2107ee968439266855b97aafaef39ef0b82f72129630116db059')},
+]
+
+toolchain = {'name': 'foss', 'version': '2025a'}
+toolchainopts = {'openmp': True, 'usempi': True, 'pic': True}
+
+builddependencies = [
+    ('CMake', '3.31.3'),
+    ('Ninja', '1.12.1'),
+    ('Cython', '3.1.1'),
+    ('CUDA', '12.8.0', '', SYSTEM),
+    ('UCX-CUDA', '1.18.0', versionsuffix),
+]
+
+# skip Kokkos+Cabana since Kokkos-CUDA isn't supported by ESPResSo 5.0.x
+# see https://github.com/espressomd/espresso/pull/5400
+dependencies = [
+    ('Python', '3.13.1'),
+    ('SciPy-bundle', '2025.06'),
+    ('Boost.MPI', '1.88.0'),
+    ('HeFFTe', '2.4.1', versionsuffix),
+    ('Mesa', '25.1.3'),
+    ('GSL', '2.8'),
+    ('NLopt', '2.10.0'),
+    ('IPython', '9.3.0'),
+    ('Pint', '0.24.4'),
+    ('HDF5', '1.14.6'),
+    ('h5py', '3.14.0'),
+    ('HighFive', '3.3.0'),
+    ('VTK', '9.5.0'),
+    ('CUDA', '12.8.0', '', SYSTEM),
+    ('UCX-CUDA', '1.18.0', versionsuffix),
+]
+
+moduleclass = 'chem'
