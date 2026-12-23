@@ -1,18 +1,23 @@
-Support glibc 2.43 in Valgrind 3.28.0, and keep the regression test expectations matching:
-- name the hidden glibc functions (__libc_start_call_main, start_thread) for below-main handling
-- DRD and Helgrind: handle the glibc 2.43 pthread_detach layout and unversioned pthread symbols
+Make Valgrind 3.28.1 work with a glibc that has no symbol table (.symtab), like the one in the
+EESSI compat layer, and keep the expectations of the regression tests matching:
+- name the local glibc functions __libc_start_call_main and start_thread
+- Helgrind: intercept the unversioned pthread and semaphore symbols, without which it aborts in the
+  first pthread_create (https://bugs.kde.org/show_bug.cgi?id=457898); suppress memmove called by stdio
+- memcheck: replace the public wcscat
 - suppressions and stderr filters for unnamed glibc helper frames in sendmsg, close, creat and open
+- accept a libc outside /lib in the filters for gdb and XML output
 - link ioctl_procmap_query with --build-id, and run madv_guard only on Linux 6.13 or newer
 author: Rohit Goswami (SURF)
 --- a/coregrind/m_debuginfo/debuginfo.c
 +++ b/coregrind/m_debuginfo/debuginfo.c
-@@ -2309,6 +2309,49 @@
+@@ -2309,6 +2309,50 @@
     (2) the demangler is not invoked again
     Also, the returned string is owned by "somebody else". Callers must
     not free it or modify it. */
-+/* glibc 2.43 hides __libc_start_call_main and start_thread. They sit in
-+   the text gap immediately before the exported symbol. Name that gap so
-+   below-main renaming and the DRD/Helgrind expectations still match. */
++/* __libc_start_call_main and start_thread are local to glibc, so a libc
++   without .symtab has no name for them. They sit in the text gap
++   immediately before an exported symbol. Name that gap, so that below-main
++   renaming and the DRD/Helgrind expectations still match. */
 +static const HChar* glibc_hidden_fn ( DiEpoch ep, Addr a )
 +{
 +   DebugInfo* di;
@@ -56,7 +61,7 @@ author: Rohit Goswami (SURF)
  static
  Bool get_sym_name ( Bool do_cxx_demangling, Bool do_z_demangling,
                      Bool do_below_main_renaming,
-@@ -2336,9 +2379,15 @@
+@@ -2336,9 +2380,15 @@
        se->sym_epoch = ep;
        se->sym_avma = a;
        se->isText = findText;
@@ -75,57 +80,6 @@ author: Rohit Goswami (SURF)
           vg_assert(di->symtab[sno].pri_name);
           se->sym_name = di->symtab[sno].pri_name;
           se->offset = a - di->symtab[sno].avmas.main;
---- a/drd/drd_pthread_intercepts.c
-+++ b/drd/drd_pthread_intercepts.c
-@@ -52,6 +52,7 @@
- #include <stdio.h>          /* fprintf() */
- #include <stdlib.h>         /* malloc(), free() */
- #include <unistd.h>         /* confstr() */
-+#include <sys/mman.h>       /* mincore() */
- #include "config.h"         /* HAVE_PTHREAD_MUTEX_ADAPTIVE_NP etc. */
- #include "drd_basics.h"     /* DRD_() */
- #include "drd_clientreq.h"
-@@ -823,14 +824,38 @@
-           (joinee, departed, thread_return));
- #endif /* VGO_solaris */
- 
-+/* glibc 2.43 pthread_detach reads the join state at pthread_t+0x628 and
-+   SIGSEGVs when that word is not mapped (a joined thread, or thread+8).
-+   Skip the libc call unless that word's page is mapped. */
-+static int pthread_detach_page_ok(pthread_t pt_thread)
-+{
-+#if defined(VGP_amd64_linux)
-+   unsigned char vec;
-+   uintptr_t tid = (uintptr_t)pt_thread;
-+   const char* probe;
-+   uintptr_t page;
-+   /* A live glibc 2.43 pthread_t is 64-byte aligned. The invalid id
-+      used by pth_detached3 (thread+8) is not, and pthread_detach
-+      SIGSEGVs on it even when that address is mapped. */
-+   if ((tid % 64) != 0)
-+      return 0;
-+   probe = (const char*)pt_thread + 0x628;
-+   page = (uintptr_t)probe & ~(uintptr_t)0xfff;
-+   if (mincore((void*)page, 4096, &vec) != 0)
-+      return 0;
-+#endif
-+   return 1;
-+}
-+
- static __always_inline
- int pthread_detach_intercept(pthread_t pt_thread)
- {
--   int ret;
-+   int ret = ESRCH;
-    OrigFn fn;
- 
-    VALGRIND_GET_ORIG_FN(fn);
--   CALL_FN_W_W(ret, fn, pt_thread);
-+   if (pthread_detach_page_ok(pt_thread))
-+      CALL_FN_W_W(ret, fn, pt_thread);
-    DRD_(set_joinable)(pt_thread, 0);
- 
-    return ret;
 --- a/drd/tests/filter_stderr.in
 +++ b/drd/tests/filter_stderr.in
 @@ -47,6 +47,7 @@
@@ -143,9 +97,9 @@ author: Rohit Goswami (SURF)
     fun:__is_decorate_maps_enabled
  }
 +{
-+   # glibc 2.43 races on an unnamed tunable-init load in libc .data.
-+   # The top frame has no symbol, so match the object.
-+   drd-glibc-2.43-unnamed-libc
++   # A load from the data section of libc. Its function is local to glibc,
++   # so a libc without .symtab has no name for it. Match the object.
++   drd-libc-without-symtab
 +   drd:ConflictingAccess
 +   obj:*libc.so*
 +}
@@ -156,52 +110,40 @@ author: Rohit Goswami (SURF)
  #       remove message about missing debuginfos
  /^Missing separate debuginfo/d
  
-+#       cvmfs/EESSI libc is outside gdb's solib path, so gdb prints
-+#       "from /.../libc.so.6" under syscall frames.
++#       The rules below only drop "from ...libc.so" lines of a libc in /lib
++#       or /lib64. Drop them for a libc in any other place as well.
 +/^ *from .*\/libc\.so/d
 +
  #       remove messages about not being able to download debuginfos
  /^Download failed: /d
  
---- a/glibc-2.X-drd.supp
-+++ b/glibc-2.X-drd.supp
-@@ -374,4 +374,10 @@
-    drd:ConflictingAccess
-    fun:__is_decorate_maps_enabled
- }
-+{
-+   # glibc 2.43 races on an unnamed tunable-init load in libc .data.
-+   drd-glibc-2.43-unnamed-libc
-+   drd:ConflictingAccess
-+   obj:*libc.so*
-+}
- 
---- a/glibc-2.X-helgrind.supp
-+++ b/glibc-2.X-helgrind.supp
-@@ -47,6 +47,15 @@
+--- a/glibc-2.X-helgrind.supp.in
++++ b/glibc-2.X-helgrind.supp.in
+@@ -56,6 +56,15 @@
  }
  
  {
-+   # glibc 2.43 printf copies the FILE buffer with memmove. The caller
-+   # is an unnamed stdio helper, so the mempcpy/_IO_xsputn suppressions miss.
-+   helgrind-glibc-2.43-stdio-memmove
++   # The stdio functions that call memmove are local to glibc, so a libc
++   # without .symtab has no name for them and the rules by name miss.
++   helgrind-glibc-memmove-without-symtab
 +   Helgrind:Race
 +   fun:memmove
-+   obj:*libc.so*
++   obj:@GLIBC_LIBC_PATH@
 +}
 +
 +{
-    helgrind-glibc-io-xsputn-mempcpy
+    helgrind-glibc-__printf_buffer_write
     Helgrind:Race
-    fun:*mem*cpy
+    fun:*memcpy*
 --- a/helgrind/hg_intercepts.c
 +++ b/helgrind/hg_intercepts.c
-@@ -487,6 +487,13 @@
+@@ -487,6 +487,14 @@
                   void *(*start) (void *), void *arg) {
        return pthread_create_WRK(thread, attr, start, arg);
     }
-+   /* glibc >= 2.34 records the default symbol without a version suffix,
-+      so pthread_create@* never matches and the child never registers. */
++   /* A libc without .symtab has only its dynamic symbols, and their names
++      carry no version. pthread_create@* never matches there, so the child
++      would never register. */
 +   PTH_FUNC(int, pthreadZucreate, // pthread_create
 +                 pthread_t *thread, const pthread_attr_t *attr,
 +                 void *(*start) (void *), void *arg) {
@@ -210,7 +152,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucreate, // pthread_create
                   pthread_t *thread, const pthread_attr_t *attr,
-@@ -1393,6 +1400,10 @@
+@@ -1393,6 +1401,10 @@
                   pthread_cond_t* cond, pthread_mutex_t* mutex) {
        return pthread_cond_wait_WRK(cond, mutex);
     }
@@ -221,7 +163,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucondZuwait, // pthread_cond_wait
                   pthread_cond_t* cond, pthread_mutex_t* mutex) {
-@@ -1499,6 +1510,11 @@
+@@ -1499,6 +1511,11 @@
                   struct timespec* abstime) {
        return pthread_cond_timedwait_WRK(cond, mutex, abstime, ETIMEDOUT);
     }
@@ -233,7 +175,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucondZutimedwait, // pthread_cond_timedwait
                   pthread_cond_t* cond, pthread_mutex_t* mutex, 
-@@ -1668,6 +1684,10 @@
+@@ -1670,6 +1687,10 @@
                   pthread_cond_t* cond) {
        return pthread_cond_signal_WRK(cond);
     }
@@ -244,7 +186,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucondZusignal, // pthread_cond_signal
                   pthread_cond_t* cond) {
-@@ -1735,6 +1755,10 @@
+@@ -1737,6 +1758,10 @@
                   pthread_cond_t* cond) {
        return pthread_cond_broadcast_WRK(cond);
     }
@@ -255,7 +197,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucondZubroadcast, // pthread_cond_broadcast
                   pthread_cond_t* cond) {
-@@ -1797,6 +1821,10 @@
+@@ -1799,6 +1824,10 @@
  	    pthread_cond_t* cond, pthread_condattr_t* cond_attr) {
       return pthread_cond_init_WRK(cond, cond_attr);
     }
@@ -266,7 +208,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucondZuinit, // pthread_cond_init@*
  	    pthread_cond_t* cond, pthread_condattr_t* cond_attr) {
-@@ -1895,6 +1923,10 @@
+@@ -1897,6 +1926,10 @@
                   pthread_cond_t* cond) {
        return pthread_cond_destroy_WRK(cond);
     }
@@ -277,7 +219,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_freebsd)
     PTH_FUNC(int, pthreadZucondZudestroy, // pthread_cond_destroy@*
                   pthread_cond_t* cond) {
-@@ -3129,6 +3161,10 @@
+@@ -3131,6 +3164,10 @@
                   sem_t* sem, int pshared, unsigned long value) {
        return sem_init_WRK(sem, pshared, value);
     }
@@ -288,7 +230,7 @@ author: Rohit Goswami (SURF)
  #elif defined(VGO_darwin)
  // exists but fails with ENOSYS function not implemented
     LIBC_FUNC(int, semZuinit, // sem_init
-@@ -3218,6 +3254,10 @@
+@@ -3220,6 +3257,10 @@
                   sem_t* sem) {
        return sem_destroy_WRK(sem);
     }
@@ -315,13 +257,12 @@ author: Rohit Goswami (SURF)
                 }
 --- a/helgrind/tests/filter_stderr.in
 +++ b/helgrind/tests/filter_stderr.in
-@@ -70,6 +70,19 @@
+@@ -70,6 +70,18 @@
  # filter differences in pthread_cond_signal
  $SED -e "s/pthread_cond_signal@\*/pthread_cond_signal/" |
  
-+# glibc >= 2.34 resolves the default pthread symbols without a version
-+# suffix, so the unversioned wrapper runs. The .exp files still name the
-+# versioned wrapper.
++# With a libc without .symtab the wrappers for the unversioned names run.
++# The .exp files name the versioned ones.
 +$SED \
 + -e "s/pthread_create (hg_intercepts.c/pthread_create@* (hg_intercepts.c/" \
 + -e "s/pthread_cond_wait (hg_intercepts.c/pthread_cond_wait@* (hg_intercepts.c/" \
@@ -341,8 +282,8 @@ author: Rohit Goswami (SURF)
  # Newer architectures (aarch64) implement poll by calling ppoll directly.
  perl -p -e "s/Syscall param ppoll\(ufds/Syscall param poll\(ufds/" |
  
-+# glibc 2.43 sendmsg calls an unnamed helper. Fold those ??? frames onto
-+# sendmsg before filter_memcheck turns them into "...".
++# sendmsg calls a helper that has no name in a libc without .symtab. Fold
++# those ??? frames onto sendmsg before filter_memcheck turns them into "...".
 +perl -0 -pe 's/^[ \t]+at 0x\.\.\.\.\.\.\.\.: \?\?\? \(in \/...libc...\)\n(?:[ \t]+by 0x\.\.\.\.\.\.\.\.: \?\?\? \(in \/...libc...\)\n)*[ \t]+by 0x\.\.\.\.\.\.\.\.: sendmsg \(in \/...libc...\)/   at 0x........: sendmsg (in \/...libc...)/mg' |
 +
  $dir/../../memcheck/tests/filter_memcheck "$@"
@@ -350,19 +291,20 @@ author: Rohit Goswami (SURF)
  exit 0
 --- a/memcheck/tests/linux/Makefile.am
 +++ b/memcheck/tests/linux/Makefile.am
-@@ -75,6 +75,9 @@
+@@ -78,6 +78,10 @@
  
  if HAVE_PROCMAP_QUERY
  check_PROGRAMS += ioctl_procmap_query
 +# The test indexes buildid[build_id_size-1]. A zero size (no .note.gnu.build-id)
-+# wraps that index. Gentoo ld does not pass --build-id unless asked.
++# wraps that index. GCC asks the linker for a build ID only when it was
++# configured with --enable-linker-build-id.
 +ioctl_procmap_query_LDFLAGS = -Wl,--build-id
  endif
  
  if HAVE_OPENSSL
 --- a/memcheck/tests/linux/Makefile.in
 +++ b/memcheck/tests/linux/Makefile.in
-@@ -1063,7 +1063,7 @@
+@@ -1059,7 +1059,7 @@
  
  ioctl_procmap_query$(EXEEXT): $(ioctl_procmap_query_OBJECTS) $(ioctl_procmap_query_DEPENDENCIES) $(EXTRA_ioctl_procmap_query_DEPENDENCIES) 
  	@rm -f ioctl_procmap_query$(EXEEXT)
@@ -378,7 +320,7 @@ author: Rohit Goswami (SURF)
  vgopts: -q --sanity-level=3
  stdout_filter: filter_madv_guard
 -prereq: test -e ./madv_guard
-+# MADV_GUARD_INSTALL needs Linux 6.13 (NEWS). This host's 6.12 returns EINVAL.
++# MADV_GUARD_INSTALL needs Linux 6.13 or newer (see NEWS), older kernels return EINVAL.
 +prereq: test -e ./madv_guard && awk -v r="$(uname -r)" 'BEGIN{split(r,a,"."); exit !((a[1]+0>6)||(a[1]+0==6 && a[2]+0>=13))}'
 --- a/none/tests/fdleak_cmsg_supp.supp
 +++ b/none/tests/fdleak_cmsg_supp.supp
@@ -387,7 +329,7 @@ author: Rohit Goswami (SURF)
     fun:main
  }
 +{
-+   glibc-2.43-accept
++   accept-without-symtab
 +   CoreError:FdNotClosed
 +   obj:*libc.so*
 +   obj:*libc.so*
@@ -396,7 +338,7 @@ author: Rohit Goswami (SURF)
 +   fun:main
 +}
 +{
-+   glibc-2.43-open-server
++   open-server-without-symtab
 +   CoreError:FdNotClosed
 +   obj:*libc.so*
 +   obj:*libc.so*
@@ -405,7 +347,7 @@ author: Rohit Goswami (SURF)
 +   fun:main
 +}
 +{
-+   glibc-2.43-recvmsg
++   recvmsg-without-symtab
 +   CoreError:FdNotClosed
 +   obj:*libc.so*
 +   obj:*libc.so*
@@ -421,7 +363,7 @@ author: Rohit Goswami (SURF)
     fun:main
  }
 +{
-+   glibc-2.43-unnamed-creat
++   creat-without-symtab
 +   CoreError:FdNotClosed
 +   obj:*libc.so*
 +   obj:*libc.so*
@@ -436,7 +378,7 @@ author: Rohit Goswami (SURF)
     fun:closefile
  }
 +{
-+   badclose-glibc243
++   badclose-without-symtab
 +   CoreError:FdBadClose
 +   obj:*libc.so*
 +   obj:*libc.so*
@@ -446,12 +388,13 @@ author: Rohit Goswami (SURF)
  
 --- a/none/tests/filter_fdleak
 +++ b/none/tests/filter_fdleak
-@@ -61,6 +61,10 @@
+@@ -61,6 +61,11 @@
  perl -p -e "s/\(open.c:[0-9]*\)/(in \/...libc...)/" |
  perl -p -e "s/\(lseek(?:64)?.c:[0-9]*\)/(in \/...libc...)/" |
  
-+# glibc 2.43 close/creat/open call unnamed cancellation helpers. Drop
-+# those ??? frames so the public libc function stays at the top.
++# close, creat and open call the cancellation helpers of glibc 2.41 and newer,
++# which have no name in a libc without .symtab. Drop those ??? frames, so that
++# the public libc function stays at the top.
 +perl -0 -pe 's/^[ \t]+at 0x\.\.\.\.\.\.\.\.: \?\?\? \(in \/...libc...\)\n(?:[ \t]+by 0x\.\.\.\.\.\.\.\.: \?\?\? \(in \/...libc...\)\n)*[ \t]+by 0x\.\.\.\.\.\.\.\.: (close|__close|creat|open|open64|socket|write|read|dup2?|fcntl|pipe) \(in \/...libc...\)/   at 0x........: $1 (in \/...libc...)/mg' |
 +
  # FreeBSD specific fdleak filters
@@ -459,28 +402,23 @@ author: Rohit Goswami (SURF)
  sed '/by 0x........: close (in \/...libc...)/d' |
 --- a/shared/vg_replace_strmem.c
 +++ b/shared/vg_replace_strmem.c
-@@ -2506,7 +2506,13 @@
+@@ -2528,6 +2528,9 @@
   }
  
  #if defined(VGO_linux)
-+ /* The public wcscat is an IFUNC. glibc 2.43 resolves it to an EVEX
-+    implementation that reads 32 bytes past the end; __wcscat_avx2
-+    alone is no longer the symbol that runs. */
++ /* The public wcscat is an IFUNC. __wcscat_avx2 is local to glibc, so a
++    libc without .symtab has no name for it. */
 + WCSCAT(VG_Z_LIBC_SONAME, wcscat)
   WCSCAT(VG_Z_LIBC_SONAME, __wcscat_avx2)
-+ WCSCAT(VG_Z_LIBC_SONAME, __wcscat_evex)
-+ WCSCAT(VG_Z_LIBC_SONAME, __wcscat_evex512)
  #endif
  
- /*------------------------------------------------------------*/
 --- a/tests/filter_xml_frames
 +++ b/tests/filter_xml_frames
-@@ -48,6 +48,9 @@
+@@ -48,6 +48,8 @@
  # This may require tweaking; currently  /lib and /usr/lib are matched
          $has_system_obj = 1 if ($line =~ /<obj>\/lib/);
          $has_system_obj = 1 if ($line =~ /<obj>\/usr\/lib/);
-+        # EESSI/cvmfs libc is not under /lib or /usr/lib. Treat it as system
-+        # so glibc 2.43 creat/close frames drop the way /usr/lib ones do.
++        # A libc outside /lib and /usr/lib is a system library as well.
 +        $has_system_obj = 1 if ($line =~ /<obj>[^<]*\/libc\.so/);
      }
  }

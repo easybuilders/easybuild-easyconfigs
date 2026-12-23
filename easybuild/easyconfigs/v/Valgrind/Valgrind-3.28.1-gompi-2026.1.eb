@@ -1,7 +1,7 @@
 easyblock = 'ConfigureMake'
 
 name = 'Valgrind'
-version = '3.28.0'
+version = '3.28.1'
 
 homepage = 'https://valgrind.org'
 description = "Valgrind: Debugging and profiling tools"
@@ -22,16 +22,16 @@ source_urls = [
     'https://www.mirrorservice.org/sites/sourceware.org/pub/valgrind/',
 ]
 sources = [SOURCELOWER_TAR_BZ2]
-# glibc 2.43 (the EESSI compat libc) is not handled by Valgrind 3.28.0: its NEWS
-# lists no glibc 2.43 support, so Valgrind-3.28.0_glibc-2.43.patch is a local fix
-# (unchanged from the one used for 3.27.1, applies to 3.28.0 with offsets only):
-# unversioned pthread redirects, hidden __libc_start_call_main and start_thread
-# names, the wcscat IFUNC, fdleak/XML frame filters, a pthread_detach guard.
+# The glibc of the EESSI compat layer has no symbol table, and without one Helgrind
+# does not find pthread_create@* and aborts as soon as a program starts a thread.
+# The patch adds redirects for the unversioned pthread names and the public wcscat,
+# names for start_thread and __libc_start_call_main, and suppressions and test
+# filters for the frames that stay unnamed.
 # madv_guard skips itself on kernels older than 6.13 (MADV_GUARD_INSTALL).
-patches = ['Valgrind-3.28.0_glibc-2.43.patch']
+patches = ['Valgrind-3.28.1_stripped-glibc.patch']
 checksums = [
-    '9f7a18d128f05d3a80fea53e6953f34aad7200a425ceaee46099a8a798a7dd9c',
-    '96d4d6a045afc1b751c987604092d513bf49294189cd3e7debc0de56fbf64e78',
+    '7e3b7a78a2a98bb66152568307c6ada34fa792f5a284d4b684b8dabae508edcb',
+    '5b26c4f2348100d0935c09cdbcc3dc5e6a6c5069465af0451ac189e8465cdea4',
 ]
 
 dependencies = [
