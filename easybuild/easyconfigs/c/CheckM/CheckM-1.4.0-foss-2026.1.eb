@@ -1,0 +1,57 @@
+# Updated from previous config
+# Author: Pavel Grochal (INUITS)
+# Updated by: Filip Kružík (INUITS)
+# License: GPLv2
+
+easyblock = 'PythonBundle'
+
+name = 'CheckM'
+version = '1.4.0'
+
+homepage = 'https://github.com/Ecogenomics/CheckM'
+description = """CheckM provides a set of tools for assessing the quality of genomes recovered from isolates,
+ single cells, or metagenomes."""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+
+# Dependencies:
+# https://github.com/Ecogenomics/CheckM/blob/master/setup.py
+dependencies = [
+    ('Python', '3.14.2'),
+    ('SciPy-bundle', '2026.05'),
+    ('gPlace', '0.1.2'),
+    ('prodigal', '2.6.3'),
+    ('PyHMMER', '0.12.3'),
+    ('matplotlib', '3.10.9'),
+    ('Pysam', '0.24.0'),
+    ('DendroPy', '5.1.3'),
+    ('xopen', '2.1.0'),
+    ('CheckM-Database', '2015_01_16', '', SYSTEM),
+]
+
+exts_list = [
+    ('checkm-genome', version, {
+        'modulename': 'checkm',
+        'source_urls': ['https://github.com/Ecogenomics/CheckM/archive'],
+        'sources': [V_VERSION_TAR_GZ],
+        'patches': ['CheckM-%(version)s_drop_setuptools_requirement.patch'],
+        'checksums': [
+            {'v%(version)s.tar.gz': 'b4d70755141f6215cd8a38a2b72bea4da734c1df018bac184a3601eee915a6be'},
+            {'CheckM-%(version)s_drop_setuptools_requirement.patch':
+             'ccb8f06c01492dbe6075016dbc2fcae32e57e2d58c5c0da46c887914c7d92f18'},
+        ],
+    }),
+]
+
+sanity_check_paths = {
+    'files': ['bin/checkm'],
+    'dirs': ['lib/python%(pyshortver)s/site-packages'],
+}
+
+sanity_check_commands = ["checkm test %(builddir)s/checkm_test_results"]
+
+modextravars = {
+    'PYTHONWARNINGS': 'ignore:pkg_resources is deprecated as an API:UserWarning',
+}
+
+moduleclass = 'bio'
