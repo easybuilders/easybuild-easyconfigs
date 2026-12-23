@@ -1,0 +1,94 @@
+/*
+
+RISC-V compatibility fixes for V8 assembler and Liftoff.
+
+  1. Assembler buffer growth:
+Replace the architecture-specific buffer size calculation and maximum size check in Assembler::GrowBuffer() with the common
+ComputeNewBufferSize(BufferGrowthStrategy::kDoubleCapped1MB) mechanism.
+Remove the redundant kMaximalBufferSize declaration from the RISC-V Assembler class.
+
+This aligns the RISC-V implementation with the common V8 assembler infrastructure, centralizing buffer growth and 
+maximum-size validation in AssemblerBase.
+
+  2. Liftoff Move() template specializations:
+Explicitly mark the Register and DoubleRegister Move() implementations as template specializations and inline them.
+Add a Simd128Register specialization using V8_ASSUME(false), indicating that this particular move operation is not expected
+to be reached.
+
+These changes make the RISC-V Liftoff implementation consistent with V8's template specialization conventions used by other
+architecture backends, while explicitly handling the Simd128Register overload.
+
+Origin: https://build.opensuse.org/package/show/home:Andreas_Schwab:riscv:chromium/qt6-webengine
+
+*/
+Index: qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.cc
+===================================================================
+--- a/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.cc
++++ b/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.cc
+@@ -1364,13 +1364,7 @@ void Assembler::GrowBuffer() {
+   DEBUG_PRINTF("GrowBuffer: %p -> ", buffer_start_);
+   // Compute new buffer size.
+   int old_size = buffer_->size();
+-  int new_size = std::min(2 * old_size, old_size + 1 * MB);
+-
+-  // Some internal data structures overflow for very large buffers,
+-  // they must ensure that kMaximalBufferSize is not too large.
+-  if (new_size > kMaximalBufferSize) {
+-    V8::FatalProcessOutOfMemory(nullptr, "Assembler::GrowBuffer");
+-  }
++  int new_size = ComputeNewBufferSize(BufferGrowthStrategy::kDoubleCapped1MB);
+ 
+   // Set up new buffer.
+   std::unique_ptr<AssemblerBuffer> new_buffer = buffer_->Grow(new_size);
+Index: qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.h
+===================================================================
+--- a/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.h
++++ b/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/codegen/riscv/assembler-riscv.h
+@@ -803,9 +803,6 @@ class V8_EXPORT_PRIVATE Assembler : publ
+   }
+ 
+  private:
+-  // Avoid overflows for displacements etc.
+-  static const int kMaximalBufferSize = 512 * MB;
+-
+   // Buffer size and constant pool distance are checked together at regular
+   // intervals of kBufferCheckInterval emitted bytes.
+   static constexpr int kBufferCheckInterval = 1 * KB / 2;
+Index: qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/wasm/baseline/riscv/liftoff-assembler-riscv64-inl.h
+===================================================================
+--- a/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/wasm/baseline/riscv/liftoff-assembler-riscv64-inl.h
++++ b/qt-everywhere-src-6.11.2/qtwebengine/src/3rdparty/chromium/v8/src/wasm/baseline/riscv/liftoff-assembler-riscv64-inl.h
+@@ -1022,14 +1022,16 @@ void LiftoffAssembler::MoveStackValue(ui
+   }
+ }
+ 
+-void LiftoffAssembler::Move(Register dst, Register src, ValueKind kind) {
++template <>
++inline void LiftoffAssembler::Move(Register dst, Register src, ValueKind kind) {
+   DCHECK_NE(dst, src);
+   // TODO(ksreten): Handle different sizes here.
+   MacroAssembler::Move(dst, src);
+ }
+ 
+-void LiftoffAssembler::Move(DoubleRegister dst, DoubleRegister src,
+-                            ValueKind kind) {
++template <>
++inline void LiftoffAssembler::Move(DoubleRegister dst, DoubleRegister src,
++                                   ValueKind kind) {
+   DCHECK_NE(dst, src);
+   if (kind != kS128) {
+     MacroAssembler::Move(dst, src);
+@@ -1039,6 +1041,12 @@ void LiftoffAssembler::Move(DoubleRegist
+   }
+ }
+ 
++template <>
++inline void LiftoffAssembler::Move(Simd128Register dst, Simd128Register src,
++                                   ValueKind kind) {
++  V8_ASSUME(false);
++}
++
+ void LiftoffAssembler::Spill(int offset, LiftoffRegister reg, ValueKind kind) {
+   RecordUsedSpillOffset(offset);
+   MemOperand dst = liftoff::GetStackSlot(offset);
+
