@@ -1,0 +1,73 @@
+# This version is intended only to be used with ORCA-7 as ORCA-7 still used OpenMPI-1.4.8
+# Based on OpenMPI-5.0.10-GCC-15.2.0.eb and the original OpenMPI-4.1.6-GCC-13.2.0.eb files
+# Author: J. Saßmannshausen (Imperial College London/UK)
+
+name = 'OpenMPI'
+version = '4.1.7'
+
+homepage = 'https://www.open-mpi.org/'
+description = """The Open MPI Project is an open source MPI-3 implementation."""
+
+toolchain = {'name': 'GCC', 'version': '15.2.0'}
+
+source_urls = ['https://www.open-mpi.org/software/ompi/v%(version_major_minor)s/downloads']
+sources = [SOURCELOWER_TAR_BZ2]
+patches = [
+    'OpenMPI-4.1.1_build-with-internal-cuda-header.patch',
+    'OpenMPI-4.1.1_opal-datatype-cuda-performance.patch',
+    'OpenMPI-4.x_fix-gpfs.patch',
+    'OpenMPI-4.1.7-testing.patch',
+    'OpenMPI-4.1.7_disable_opal_path_nfs_test.patch',
+]
+
+checksums = [
+    {'openmpi-4.1.7.tar.bz2': '54a33cb7ad81ff0976f15a6cc8003c3922f0f3d8ceed14e1813ef3603f22cd34'},
+    {'OpenMPI-4.1.1_build-with-internal-cuda-header.patch':
+     '63eac52736bdf7644c480362440a7f1f0ae7c7cae47b7565f5635c41793f8c83'},
+    {'OpenMPI-4.1.1_opal-datatype-cuda-performance.patch':
+     'b767c7166cf0b32906132d58de5439c735193c9fd09ec3c5c11db8d5fa68750e'},
+    {'OpenMPI-4.x_fix-gpfs.patch': '94858c78f58d7f6be8df4b81c89b3d125c1fec3bbf1a9554ebf1e558231b08f7'},
+    {'OpenMPI-4.1.7-testing.patch': 'dd2bbaed63cc2154f5f4a6cc31bed88f88aa75ddfa985e763f97db6006626d0c'},
+    {'OpenMPI-4.1.7_disable_opal_path_nfs_test.patch':
+     'bc144a2f526a7129abcb957cea5638b3e7fa416ae5df27e7baea9327ff81844e'},
+]
+
+builddependencies = [
+    ('pkgconf', '2.5.1'),
+    ('Perl', '5.42.0'),
+    ('Autotools', '20250626'),
+]
+
+dependencies = [
+    ('zlib', '2.3.2'),
+    ('hwloc', '2.13.0'),
+    ('libevent', '2.1.12'),
+    ('UCX', '1.20.0'),
+    ('libfabric', '2.5.0'),
+    ('PMIx', '6.1.0'),
+    ('PRRTE', '4.1.0'),
+    ('UCC', '1.7.0'),
+]
+
+preconfigopts = ' && '.join([
+    'cd config',
+    'autom4te --language=m4sh opal_get_version.m4sh -o opal_get_version.sh',
+    'cd ..',
+    'autoconf',
+    'autoheader',
+    'aclocal',
+    'automake',
+    ''
+])
+
+configopts = '--without-cuda '
+# Do not pick up the system library automatically
+configopts += '--without-xpmem '
+
+# disable MPI1 compatibility for now, see what breaks...
+# configopts += '--enable-mpi1-compatibility '
+
+# to enable SLURM integration (site-specific)
+# configopts += '--with-slurm --with-pmi=/usr/include/slurm --with-pmi-libdir=/usr'
+
+moduleclass = 'mpi'
