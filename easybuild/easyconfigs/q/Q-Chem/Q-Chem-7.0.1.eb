@@ -1,0 +1,64 @@
+name = 'Q-Chem'
+version = '7.0.1'
+
+homepage = 'https://www.q-chem.com'
+description = """Q-Chem is a comprehensive ab initio quantum chemistry software for accurate
+predictions of molecular structures, reactivities, and vibrational, electronic
+and NMR spectra."""
+
+toolchain = SYSTEM
+
+local_tarball = 'qc%(version)s.tar'
+
+sources = [local_tarball]
+checksums = ['cc62890642c0e3af08b26c10efc302429c8cee44268482fc703e14cf36644454']
+
+download_instructions = f"""Download {local_tarball} from
+https://www.q-chem.com/install/qc%(version_major)s%(version_minor)s or use:
+wget -O {local_tarball} \\
+  'https://downloads.q-chem.com/offline/qc%(version_major)s%(version_minor)s?LINUX64S=yes&agree=ok'
+Using this command means you agree to https://www.q-chem.com/purchase/license/
+Q-Chem only serves the latest patch release of each minor version: once a newer
+%(version_major)s.%(version_minor)s.x is out, this download no longer provides %(version)s.
+Required download: {local_tarball}"""
+
+extract_sources = True
+
+postinstallcmds = [
+    # Q-Chem reads its license from $QCAUX/license/client_license.lic at runtime
+    # "ln -s /path/to/your/license/client_license.lic "
+    # "%(installdir)s/qcaux/license/client_license.lic",
+    # delete broken wget binaries (wget only needed for installation)
+    'rm %(installdir)s/bin/wget*',
+]
+
+prepend_to_path = False
+
+sanity_check_paths = {
+    'files': ['bin/qchem', 'bin/qcpbc', 'bin/get_hostid', 'exe/qcprog.exe', 'exe/qcprog.exe_s',
+              'exe/qcpbc.exe', 'version.txt', 'qcenv.sh', 'qcenv.tcl',
+              'config/shellvar.txt', 'config/preferences',
+              # 'qcaux/license/client_license.lic',
+              ],
+    'dirs': ['qcaux/basis', 'qcaux/drivers', '.lib'],
+}
+
+# Emulate environment set by $QC/qcenv.sh
+# some variables defined in $QC/config/shellvar.txt
+modextrapaths = {
+    'PATH': ['bin', 'exe'],
+    'LD_LIBRARY_PATH': '.lib',
+    'QC': '',
+    'QCAUX': 'qcaux',
+    'QCPROG_S': 'exe/qcprog.exe_s',
+    # 'BRIANQC_INSTALL_PATH': 'brianqc_qchem',  # GPU enabled installations
+}
+modextravars = {
+    'QCPLATFORM': 'LINUX_Ix86_64',
+    # 'QCLOCALSCR': '/local',
+    'QCMPI': 'seq',  # only the OpenMP (shared-memory) version is installed
+    # consider setting this to a persistent directory: Q-Chem keeps saved job files here
+    'QCSCRATCH': '/tmp',
+}
+
+moduleclass = 'chem'
