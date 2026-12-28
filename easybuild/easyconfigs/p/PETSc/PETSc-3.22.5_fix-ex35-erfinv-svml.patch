@@ -1,0 +1,25 @@
+Rename the local erfinv() in test ts/tests/ex35 so it does not clash with erfinv() from Intel's libm.
+With icx 2023.2, -ax<arch> and PETSc's -fvisibility=hidden, the clash makes icx emit hidden
+references to __svml_erfinv*, which cannot resolve against libsvml.so:
+  ld: ex35: hidden symbol `__svml_erfinv64' isn't defined
+author: Simon Pinches (ITER Organization)
+--- petsc-3.22.5.orig/src/ts/tests/ex35.c	2026-12-09 18:06:08.621136000 +0100
++++ petsc-3.22.5/src/ts/tests/ex35.c	2026-12-09 18:06:09.019884000 +0100
+@@ -26,7 +26,7 @@
+ /*
+   ref: http://www.mimirgames.com/articles/programming/approximations-of-the-inverse-error-function/
+ */
+-PetscReal erfinv(PetscReal x)
++PetscReal ex35_erfinv(PetscReal x)
+ {
+   PetscReal *ck, r = 0.;
+   PetscInt   maxIter = 100;
+@@ -95,7 +95,7 @@
+       PetscCall(PetscRandomGetValueReal(rngx, &value));
+       x[p * dim]     = value;
+       x[p * dim + 1] = 0.;
+-      temp           = erfinv(2 * value - 1);
++      temp           = ex35_erfinv(2 * value - 1);
+       v[p * dim]     = temp;
+       v[p * dim + 1] = 0.;
+     }
