@@ -1570,6 +1570,23 @@ class EasyConfigTest(TestCase):
             self.fail('\n'.join(failing_checks))
 
     @skip_if_not_pr_to_non_main_branch()
+    def test_pr_sanity_check_commands(self):
+        """Make sure sanity_check_commands do not reference the build directory."""
+        failing_checks = []
+
+        for ec in self.changed_ecs:
+            ec_fn = os.path.basename(ec.path)
+            sanity_check_commands = ec.get('sanity_check_commands', resolve=False) or []
+            if any('%(builddir)s' in cmd for cmd in sanity_check_commands):
+                failing_checks.append(
+                    f"{ec_fn}: Sanity check commands must not reference the build directory "
+                    f"as that will be removed after installation: {sanity_check_commands}"
+                )
+
+        if failing_checks:
+            self.fail('\n'.join(failing_checks))
+
+    @skip_if_not_pr_to_non_main_branch()
     def test_pr_cmake_offline_build(self):
         """Enforce offline build for CMake-based easyconfigs."""
 
