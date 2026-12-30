@@ -1,0 +1,18 @@
+Prevent GAMESS rungms from hanging during scratch cleanup under Slurm.
+The cleanup command starts an additional Slurm job step that may remain
+pending while the resources are occupied by another job step.
+Use --overlap to allow the cleanup step to share allocated resources.
+
+Author: Pavel Tomanek (Inuits/UGent) with help from ChatGPT6.0
+
+--- a/rungms-dev
++++ b/rungms-dev
+@@ -1756,7 +1756,7 @@
+      # Don't use srun for removing directories on a shared file system (e.g., Orion)
+      rm -rf "$SCR"
+   else
+-     srun rm -rf "$SCR"
++     srun --overlap rm -rf "$SCR"
+   endif
+ endif
+ #--use-with-care rm -v "$SCR/"*
