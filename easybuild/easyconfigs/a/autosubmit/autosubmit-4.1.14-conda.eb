@@ -1,0 +1,39 @@
+# Author: Stamen Miroslavov <stamen.miroslavov@bsc.es>
+# Barcelona Supercomputing Center 2025
+# Conda version is necessary for compatibility when running AS with conda environments
+
+easyblock = "Conda"
+
+name = 'autosubmit'
+version = '4.1.14'
+versionsuffix = '-conda'
+
+homepage = 'https://autosubmit.readthedocs.io/en/master/'
+description = """Autosubmit is a lightweight workflow manager designed to meet climate research
+ necessities. Unlike other workflow solutions in the domain, it integrates the capabilities of
+ an experiment manager, workflow orchestrator and monitor in a self-contained application."""
+
+toolchain = SYSTEM
+
+builddependencies = [
+    ('Miniconda3', '24.7.1-0', '', True),
+]
+
+channels = ['conda-forge']
+
+requirements = "mamba python==3.12.9 pip mpi4py==3.1.4 graphviz 'matplotlib<=3.8.3' "
+requirements += "ruamel.yaml PyYAML pyparsing==3.2.1 'paramiko>=3.5.0' 'psutil<=7.0.0' "
+requirements += "'requests<=2.32.3' 'networkx<=2.6.3' 'portalocker<=3.1.1' pytest==8.3.4 "
+requirements += "git sqlite libsqlite"
+
+postinstallcmds = ["%(installdir)s/bin/pip install autosubmitconfigparser==1.0.79 %(name)s==%(version)s",]
+
+# Sanity check with "python%(pyshortver)s" fails, hence enforcing "python3.12"
+sanity_check_paths = {
+    'files': ['bin/autosubmit'],
+    'dirs': ['lib/python3.12/site-packages'],
+}
+
+sanity_check_commands = [('autosubmit -v', '')]
+
+moduleclass = 'vis'
