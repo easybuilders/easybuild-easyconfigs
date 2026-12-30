@@ -1,0 +1,68 @@
+# Author: Stamen Miroslavov <stamen.miroslavov@bsc.es>
+# Barcelona Supercomputing Center 2026
+
+easyblock = 'PythonBundle'
+
+name = 'autosubmit'
+version = '4.1.17'
+
+homepage = 'https://autosubmit.readthedocs.io/en/master/'
+description = """Autosubmit is a lightweight workflow manager designed to meet climate research
+ necessities. Unlike other workflow solutions in the domain, it integrates the capabilities of
+ an experiment manager, workflow orchestrator and monitor in a self-contained application."""
+
+toolchain = {'name': 'gfbf', 'version': '2025b'}
+
+dependencies = [
+    ('Python', '3.13.5'),
+    ('Python-bundle-PyPI', '2025.07'),
+    ('SciPy-bundle', '2025.07'),
+    ('matplotlib', '3.10.5'),
+    ('ruamel.yaml', '0.18.14'),
+    ('networkx', '3.5'),
+    ('paramiko', '4.0.0'),
+    ('psutil', '7.0.0'),
+    ('autosubmitconfigparser', '1.0.79'),
+    ('SQLAlchemy', '2.0.41'),
+    ('graphviz-python', '0.21'),
+    ('git', '2.50.1'),
+    ('psycopg2', '2.9.12'),  # For Postgres usage
+]
+
+exts_list = [
+    ('xlib', '0.21', {
+        'modulename': 'Xlib',
+        'checksums': ['60b7cd5d90f5d5922d9ce27b61589c07d970796558d417461db7b66e366bc401'],
+    }),
+    ('portalocker', '3.2.0', {
+        'checksums': ['1f3002956a54a8c3730586c5c77bf18fae4149e07eaf1c29fc3faf4d5a3f89ac'],
+    }),
+    ('py3dotplus', '1.1.0', {
+        'preinstallopts': "sed -i \"s/open('README.rst', 'rb')/open('README.rst', encoding='utf-8')/\" setup.py && ",
+        'checksums': ['566655292883ac642981e30fe1f045ab91d9f4509660a23e54d6280ff7eacf88'],
+    }),
+    ('arcp', '0.2.1', {
+        'checksums': ['5c17ac7972c9ef82979cc2caf2b3a87c1aefd3fefe9adb8a5dd728ada57715dd'],
+    }),
+    ('rocrate', '0.15.0', {
+        'checksums': ['20f0b518dcb1efbf9d25833ec5c24586dee4c39201ed1024e2277a3cd171df3e'],
+    }),
+    ('setproctitle', '1.3.7', {
+        'checksums': ['bc2bc917691c1537d5b9bca1468437176809c7e11e5694ca79a9ca12345dcb9e'],
+    }),
+    (name, version, {
+        'checksums': ['36ce48c25bed789240c65b5e1c7eabb421b8e91614a0328835e700c93c44e6af'],
+        # Relax dependency conditions
+        'preinstallopts': ' && '.join([
+            'sed -i -e "s|>=3.9,<3.13|>=3.9,<3.14|g" '
+            '-e "s|pyparsing==3.3.2|pyparsing>=3.2.3|g" '
+            '-e "s|ruamel.yaml==0.19.1|ruamel.yaml>=0.18.6|g" pyproject.toml',
+            'sed -i -e "s|pyparsing==3.3.2|pyparsing>=3.2.3|g" '
+            '-e "s|ruamel.yaml==0.19.1|ruamel.yaml>=0.18.6|g" %(name)s.egg-info/requires.txt',
+        ]) + ' && ',
+    }),
+]
+
+sanity_check_commands = [('autosubmit -v', '')]
+
+moduleclass = 'tools'
