@@ -1,0 +1,191 @@
+diff -ruN DRAM-bio-1.5.0.orig/mag_annotator/annotate_bins.py DRAM-bio-1.5.0/mag_annotator/annotate_bins.py
+--- DRAM-bio-1.5.0.orig/mag_annotator/annotate_bins.py	2026-12-30 16:19:46.388540718 +0800
++++ DRAM-bio-1.5.0/mag_annotator/annotate_bins.py	2026-12-30 16:23:59.798537190 +0800
+@@ -1026,6 +1026,10 @@
+                 logger=logger,
+             )
+         )
++    else:
++        logger.warning(
++            "No KEGG source provided so distillation will be of limited use."
++        )
+     if db_handler.config['search_databases'].get('camper_hmm') is not None and \
+             db_handler.config['search_databases'].get('camper_fa_db') is not None:
+         logger.info('Getting hits from CAMPER')
+@@ -1040,10 +1044,6 @@
+                           camper_hmm=db_handler.config['search_databases']['camper_hmm'], 
+                           camper_fa_db_cutoffs=db_handler.config['search_databases']['camper_fa_db_cutoffs'], 
+                           camper_hmm_cutoffs=db_handler.config['search_databases']['camper_hmm_cutoffs']))
+-    else:
+-        logger.warning(
+-            "No KEGG source provided so distillation will be of limited use."
+-        )
+ 
+     # Get uniref hits
+     if db_handler.config["search_databases"].get("uniref") is not None:
+@@ -1601,21 +1601,52 @@
+ 
+     logger.info("Completed annotations")
+ 
++def annotate_called_genes_cmd(
++    input_faa,
++    output_dir=".",
++    bit_score_threshold=60,
++    rbh_bit_score_threshold=350,
++    custom_db_name=(),
++    custom_fasta_loc=(),
++    custom_hmm_loc=(),
++    custom_hmm_name=(),
++    custom_hmm_cutoffs_loc=(),
++    use_uniref=False,
++    use_camper=False,
++    use_vogdb=False,
++    kofam_use_dbcan2_thresholds=False,
++    rename_genes=True,
++    keep_tmp_dir=True,
++    low_mem_mode=False,
++    threads=10,
++    verbose=True,
++    log_file_path: str = None,
++    config_loc: str = None,
++):
+ 
+-def annotate_called_genes_cmd(input_faa, output_dir='.', bit_score_threshold=60, 
+-                              rbh_bit_score_threshold=350,
+-                              custom_db_name=(), custom_fasta_loc=(), custom_hmm_loc=(), custom_hmm_name=(),
+-                              custom_hmm_cutoffs_loc=(), use_uniref=False, use_camper=False, use_fegenie=False, 
+-                              use_sulphur=False, log_file_path:str=None,
+-                              use_vogdb=False, kofam_use_dbcan2_thresholds=False, rename_genes=True, 
+-                              keep_tmp_dir=True, low_mem_mode=False, threads=10, verbose=True):
+     fasta_locs = glob(input_faa)
+-    annotate_called_genes(fasta_locs, output_dir, bit_score_threshold, rbh_bit_score_threshold, 
+-                          custom_db_name, custom_fasta_loc, custom_hmm_loc, custom_hmm_name, 
+-                          custom_hmm_cutoffs_loc, use_uniref, use_camper, use_fegenie, 
+-                          use_sulphur, use_vogdb, kofam_use_dbcan2_thresholds, 
+-                          rename_genes, keep_tmp_dir, low_mem_mode, threads, verbose)
+-
++    annotate_called_genes(
++        fasta_locs,
++        output_dir,
++        bit_score_threshold,
++        rbh_bit_score_threshold,
++        custom_db_name,
++        custom_fasta_loc,
++        custom_hmm_loc,
++        custom_hmm_name,
++        custom_hmm_cutoffs_loc,
++        use_uniref,
++        use_camper,
++        use_vogdb,
++        kofam_use_dbcan2_thresholds,
++        rename_genes,
++        keep_tmp_dir,
++        low_mem_mode,
++        threads,
++        verbose,
++        log_file_path,
++        config_loc,
++    )
+ 
+ def perform_fasta_checks(fasta_locs, logger):
+     """Perform all checks related to integrity of fastas"""
+diff -ruN DRAM-bio-1.5.0.orig/mag_annotator/annotate_vgfs.py DRAM-bio-1.5.0/mag_annotator/annotate_vgfs.py
+--- DRAM-bio-1.5.0.orig/mag_annotator/annotate_vgfs.py	2026-12-30 16:19:46.388540718 +0800
++++ DRAM-bio-1.5.0/mag_annotator/annotate_vgfs.py	2026-12-30 16:23:59.816537190 +0800
+@@ -186,9 +186,10 @@
+     dram_genes = dram_genes.sort_values('start_position')
+     dram_gene_number = 0
+ 
+-    virsorter_genes['start_position'] = virsorter_genes['start_position'].astype(int)
+-    virsorter_genes['end_position'] = virsorter_genes['end_position'].astype(int)
+-    virsorter_genes = virsorter_genes.sort_values('start_position')
++    virsorter_genes_copy = virsorter_genes.copy()
++    virsorter_genes_copy['start_position'] = virsorter_genes_copy['start_position'].astype(int)
++    virsorter_genes_copy['end_position'] = virsorter_genes_copy['end_position'].astype(int)
++    virsorter_genes = virsorter_genes_copy.sort_values('start_position')
+     virsorter_gene_number = 0
+ 
+     merged_genes_rows = list()
+diff -ruN DRAM-bio-1.5.0.orig/mag_annotator/camper_kit.py DRAM-bio-1.5.0/mag_annotator/camper_kit.py
+--- DRAM-bio-1.5.0.orig/mag_annotator/camper_kit.py	2026-12-30 16:19:46.389540718 +0800
++++ DRAM-bio-1.5.0/mag_annotator/camper_kit.py	2026-12-30 16:40:48.800756426 +0800
+@@ -7,7 +7,7 @@
+ import logging
+ import pandas as pd
+ 
+-VERSION = '1.0.0-beta.1'
++VERSION = '1.0.0'
+ NAME = 'camper'
+ CITATION = "CAMPER has no citeation and is in beta so you should not be using it."
+ DRAM_SETTINGS = { 
+diff -ruN DRAM-bio-1.5.0.orig/mag_annotator/database_handler.py DRAM-bio-1.5.0/mag_annotator/database_handler.py
+--- DRAM-bio-1.5.0.orig/mag_annotator/database_handler.py	2026-12-30 16:19:46.390540718 +0800
++++ DRAM-bio-1.5.0/mag_annotator/database_handler.py	2026-12-30 16:23:59.818537190 +0800
+@@ -248,6 +248,7 @@
+     def set_database_paths(
+         self,
+         kegg_loc=None,
++        gene_ko_link_loc=None,
+         kofam_hmm_loc=None,
+         kofam_ko_list_loc=None,
+         uniref_loc=None,
+diff -ruN DRAM-bio-1.5.0.orig/mag_annotator/database_processing.py DRAM-bio-1.5.0/mag_annotator/database_processing.py
+--- DRAM-bio-1.5.0.orig/mag_annotator/database_processing.py	2026-12-30 16:19:46.391540718 +0800
++++ DRAM-bio-1.5.0/mag_annotator/database_processing.py	2026-12-30 16:25:48.702768958 +0800
+@@ -373,7 +373,7 @@
+     vogdb_targz = tarfile.open(vog_hmm_targz)
+     vogdb_targz.extractall(hmm_dir)
+     vog_hmms = path.join(output_dir, f'vog_{version}_hmms.txt')
+-    merge_files(glob(path.join(hmm_dir, 'VOG*.hmm')), vog_hmms)
++    merge_files(glob(path.join(hmm_dir, 'hmm/VOG*.hmm')), vog_hmms)
+     run_process(['hmmpress', '-f', vog_hmms], logger, verbose=verbose)
+     LOGGER.info('VOGdb database processed')
+     return {'vogdb': vog_hmms}
+@@ -434,7 +434,7 @@
+ def prepare_databases(output_dir, loggpath=None, kegg_loc=None, gene_ko_link_loc=None, kofam_hmm_loc=None,
+                       kofam_ko_list_loc=None, kegg_download_date=None, uniref_loc=None,
+                       uniref_version=DEFAULT_UNIREF_VERSION, pfam_loc=None, pfam_hmm_loc=None,
+-                      dbcan_loc=None, dbcan_fam_activities:str=None, dbcan_subfam_ec:str=None, dbcan_version=DEFAULT_DBCAN_RELEASE,
++                      dbcan_loc=None, dbcan_fam_activities_loc:str=None, dbcan_subfam_ec_loc:str=None, dbcan_version=DEFAULT_DBCAN_RELEASE,
+                       dbcan_date=DEFAULT_DBCAN_DATE, viral_loc=None, peptidase_loc=None,
+                       vogdb_loc=None, vogdb_version=DEFAULT_VOGDB_VERSION, vog_annotations=None,
+                       genome_summary_form_loc=None, module_step_form_loc=None,
+@@ -500,7 +500,7 @@
+         "etc_module_database":   {"branch": branch},
+     }
+     process_settings = {
+-        'kegg': {},
++        'kegg': {'gene_ko_link_loc': gene_ko_link_loc, 'download_date': kegg_download_date},
+         "gene_ko_link": {},
+         "kofam_hmm": {},
+         "kofam_ko_list": {},
+diff -ruN DRAM-bio-1.5.0.orig/mag_annotator/database_setup.py DRAM-bio-1.5.0/mag_annotator/database_setup.py
+--- DRAM-bio-1.5.0.orig/mag_annotator/database_setup.py	2026-12-30 16:19:46.392540718 +0800
++++ DRAM-bio-1.5.0/mag_annotator/database_setup.py	2026-12-30 16:23:59.821537190 +0800
+@@ -40,8 +40,8 @@
+     @property
+     def serialize(self):
+         return {
+-            'kegg_id': self.id,
+-            'kegg_description': self.description,
++            'uniref_id': self.id,
++            'uniref_description': self.description,
+         }
+ 
+ 
+diff -ruN DRAM-bio-1.5.0.orig/scripts/DRAM-setup.py DRAM-bio-1.5.0/scripts/DRAM-setup.py
+--- DRAM-bio-1.5.0.orig/scripts/DRAM-setup.py	2026-12-30 16:19:46.399540718 +0800
++++ DRAM-bio-1.5.0/scripts/DRAM-setup.py	2026-12-30 16:26:28.880768398 +0800
+@@ -66,9 +66,11 @@
+                                          "(Pfam-A.hmm.dat.gz)")
+     prepare_dbs_parser.add_argument('--dbcan_loc', default=None, help="File path to dbCAN, if already downloaded "
+                                                                       "(dbCAN-HMMdb-V9.txt)")
+-    prepare_dbs_parser.add_argument('--dbcan_fam_activities', default=None,
++    prepare_dbs_parser.add_argument('--dbcan_fam_activities_loc', default=None,
+                                     help='CAZY family activities file, if already downloaded '
+                                          '(CAZyDB.07302020.fam-activities.txt)')
++    prepare_dbs_parser.add_argument('--dbcan_subfam_ec_loc', default=None,
++                                    help='CAZY sub-family ECs file, if already downloaded')
+     prepare_dbs_parser.add_argument('--dbcan_version', default=DEFAULT_DBCAN_RELEASE, type=str, help='version of dbCAN to use')
+     prepare_dbs_parser.add_argument('--vogdb_loc', default=None,
+                                     help='hmm file for vogdb, if already downloaded (vog.hmm.tar.gz)')
