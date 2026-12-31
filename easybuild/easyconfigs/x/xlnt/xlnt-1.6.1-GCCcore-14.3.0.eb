@@ -9,10 +9,15 @@ description = """xlnt is a modern C++ library for manipulating spreadsheets in m
 
 toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
 
-# release tarball includes the git submodules (libstudxml, utfcpp, fmt, fast_float, miniz)
+# release tarball includes the git submodules; libstudxml and miniz are used from it,
+# fast_float, fmt and utfcpp are replaced by the EasyBuild-provided (header-only) builds
 source_urls = ['https://github.com/xlnt-community/xlnt/releases/download/v%(version)s']
 sources = ['%(name)s-%(version)s_with_submodules.tar.gz']
-checksums = ['93a7ca746acadc08ec1ea3b4368b2c0602007e2c1bac09480a840ae26acfbef8']
+patches = ['%(name)s-%(version)s_use-system-deps.patch']
+checksums = [
+    {'xlnt-1.6.1_with_submodules.tar.gz': '93a7ca746acadc08ec1ea3b4368b2c0602007e2c1bac09480a840ae26acfbef8'},
+    {'xlnt-1.6.1_use-system-deps.patch': 'b2cb39f96c9693149b54f1543eb08769624daf8a7a840b8056001df720094e1c'},
+]
 
 # all sources are pre-staged; no FetchContent/ExternalProject downloads during the build
 offline = True
@@ -20,7 +25,13 @@ offline = True
 builddependencies = [
     ('binutils', '2.44'),
     ('CMake', '4.0.3'),
+    ('fast_float', '8.1.0'),
+    ('fmt', '11.2.0'),
+    ('utfcpp', '5.0.0'),
 ]
+
+# make sure that the bundled copies cannot be picked up
+preconfigopts = 'rm -r %(start_dir)s/third-party/{fast_float,fmt,utfcpp} && '
 
 configopts = '-DTESTS=OFF -DSAMPLES=OFF -DBENCHMARKS=OFF -DPYTHON=OFF -DDOCUMENTATION=OFF '
 
