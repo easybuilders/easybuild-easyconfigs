@@ -1,0 +1,51 @@
+easyblock = 'CMakeMake'
+
+name = 'SLATEC'
+version = '4.2'
+
+# no release since v4.2 (2019): use a commit on the master branch, which carries
+# the module-based refactoring, the CMake install/static-library fixes and pkg-config file
+local_commit = 'ae4ba92b363e635631f00338492cec81f8ed760c'
+
+homepage = 'https://github.com/MehdiChinoune/SLATEC'
+description = """SLATEC Common Mathematical Library, a comprehensive software library containing
+    over 1400 general purpose mathematical and statistical routines written in Fortran.
+
+    This is a modernised, CMake-based fork (Mehdi Chinoune, development version of 4.2)
+    of the original netlib SLATEC 4.1 distribution. BLAS and LAPACK are provided by the
+    toolchain instead of being bundled in the library."""
+
+toolchain = {'name': 'gfbf', 'version': '2025b'}
+toolchainopts = {'pic': True}
+
+source_urls = ['https://github.com/MehdiChinoune/SLATEC/archive/']
+sources = [{
+    'download_filename': '%s.tar.gz' % local_commit,
+    'filename': '%%(name)s-%%(version)s-%s.tar.gz' % local_commit[:7],
+}]
+checksums = ['1a849d55fc7d7d60c5332c55af0adbd698c047fc8519e57d68356df0ed06dc64']
+
+offline = True
+
+builddependencies = [
+    ('CMake', '3.31.8'),
+]
+
+# Pin CMake's FindBLAS to FlexiBLAS so it cannot fall back to a stray system
+# /usr/lib64/libblas instead of the toolchain BLAS/LAPACK.
+# IPO/LTO is enabled by default upstream; disable it, since otherwise libslatec.a only
+# contains LTO bytecode that cannot be linked without LTO by the same compiler.
+# Two-iteration build: static library first, then shared, so the shared build
+# determines the final state of any files common to both (Fortran .mod files, CMake targets).
+configopts = [
+    '-DBLA_VENDOR=FlexiBLAS -DSLATEC_ENABLE_IPO=OFF -DBUILD_SHARED_LIBS=%s ' % local_shared
+    for local_shared in ('OFF', 'ON')
+]
+
+sanity_check_paths = {
+    'files': ['lib/libslatec.a', 'lib/libslatec.%s' % SHLIB_EXT, 'lib/pkgconfig/slatec.pc',
+              'lib/cmake/SLATEC/SLATECConfig.cmake', 'include/slatec/slatec.mod'],
+    'dirs': [],
+}
+
+moduleclass = 'math'
