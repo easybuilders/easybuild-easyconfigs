@@ -15,7 +15,7 @@ toolchain = {'name': 'GCCcore', 'version': '14.3.0'}
 
 sources = [
     {
-        'source_urls': ['https://github.com/chronoxor/CppServer/archive/refs/tags'],
+        'source_urls': ['https://github.com/chronoxor/%(name)s/archive'],
         'download_filename': '%(version)s.tar.gz',
         'filename': SOURCE_TAR_GZ,
     },
@@ -59,24 +59,24 @@ dependencies = [
     ('util-linux', '2.41'),  # libuuid
 ]
 
-start_dir = 'CppServer-%(version)s'
+start_dir = '%(name)s-%(version)s'
 
 # assemble the source tree the way the CppServer git submodules would, and drop the
 # benchmark/test/vld modules that are not needed for the library
 local_layout = ' && '.join([
     "cd %(builddir)s",
-    "mv CppCMakeScripts-%s %%(builddir)s/CppServer-%%(version)s/cmake" % local_cmakescripts_commit,
-    "mv asio-asio-%s %%(builddir)s/CppServer-%%(version)s/modules/asio" % local_asio_version,
-    "mv CppCommon-%s %%(builddir)s/CppServer-%%(version)s/modules/CppCommon" % local_cppcommon_version,
-    "mv fmt-%s %%(builddir)s/CppServer-%%(version)s/modules/CppCommon/modules/fmt" % local_fmt_version,
-    "ln -s ../../cmake %(builddir)s/CppServer-%(version)s/modules/CppCommon/cmake",
+    f"mv CppCMakeScripts-{local_cmakescripts_commit} %(builddir)s/%(name)s-%(version)s/cmake",
+    f"mv asio-asio-{local_asio_version} %(builddir)s/%(name)s-%(version)s/modules/asio",
+    f"mv CppCommon-{local_cppcommon_version} %(builddir)s/%(name)s-%(version)s/modules/CppCommon",
+    f"mv fmt-{local_fmt_version} %(builddir)s/%(name)s-%(version)s/modules/CppCommon/modules/fmt",
+    "ln -s ../../cmake %(builddir)s/%(name)s-%(version)s/modules/CppCommon/cmake",
     "sed -i -e '/Catch2/s/^/#/' -e '/CppBenchmark/s/^/#/' -e '/cpp-optparse/s/^/#/' "
-    "%(builddir)s/CppServer-%(version)s/modules/CMakeLists.txt",
+    "%(builddir)s/%(name)s-%(version)s/modules/CMakeLists.txt",
     "sed -i -e '/Catch2/s/^/#/' -e '/CppBenchmark/s/^/#/' -e '/vld/s/^/#/' "
-    "%(builddir)s/CppServer-%(version)s/modules/CppCommon/modules/CMakeLists.txt",
+    "%(builddir)s/%(name)s-%(version)s/modules/CppCommon/modules/CMakeLists.txt",
     # std::array::fill() is not constexpr in C++17 (Scilab compiles against these headers)
     "sed -i -e 's/constexpr UUID() : _data() { _data.fill(0); }/constexpr UUID() : _data() {}/' "
-    "%(builddir)s/CppServer-%(version)s/modules/CppCommon/include/system/uuid.h",
+    "%(builddir)s/%(name)s-%(version)s/modules/CppCommon/include/system/uuid.h",
     "cd - > /dev/null",
     "",
 ])
@@ -96,7 +96,7 @@ install_cmd = ' && '.join([
     "mkdir -p %(installdir)s/lib %(installdir)s/include/cppserver %(installdir)s/include/cppcommon "
     "%(installdir)s/include/asio %(installdir)s/include/fmt",
     "find . -name 'lib*.so' -exec cp -a -t %(installdir)s/lib/ {} +",
-    "cd %(builddir)s/CppServer-%(version)s",
+    "cd %(builddir)s/%(name)s-%(version)s",
     "cp -r include/server %(installdir)s/include/cppserver/",
     "cp -r modules/asio/asio/include/asio modules/asio/asio/include/asio.hpp %(installdir)s/include/asio/",
     "cp -r modules/CppCommon/include/* %(installdir)s/include/cppcommon/",
