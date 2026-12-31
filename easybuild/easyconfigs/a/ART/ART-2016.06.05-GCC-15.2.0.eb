@@ -1,0 +1,41 @@
+easyblock = 'ConfigureMake'
+
+name = 'ART'
+version = '2016.06.05'
+
+homepage = 'https://www.niehs.nih.gov/research/resources/software/biostatistics/art'
+description = """ART is a set of simulation tools to generate synthetic next-generation sequencing reads.
+ART simulates sequencing reads by mimicking real sequencing process with empirical error models or quality profiles
+summarized from large recalibrated sequencing data. ART can also simulate reads using user own read error model or
+quality profiles. ART supports simulation of single-end, paired-end/mate-pair reads of three major commercial
+next-generation sequencing platforms: Illumina's Solexa, Roche's 454 and Applied Biosystems' SOLiD. ART can be used to
+test or benchmark a variety of method or tools for next-generation sequencing data analysis, including read alignment,
+de novo assembly, SNP and structure variation discovery. ART was used as a primary tool for the simulation study of the
+1000 Genomes Project. ART is implemented in C++ with optimized algorithms and is highly efficient in read simulation.
+ART outputs reads in the FASTQ format, and alignments in the ALN format. ART can also generate alignments in the SAM
+alignment or UCSC BED file format. ART can be used together with genome variants simulators (e.g. VarSim) for
+evaluating variant calling tools or methods."""
+
+toolchain = {'name': 'GCC', 'version': '15.2.0'}
+
+source_urls = ['https://www.niehs.nih.gov/sites/default/files/2024-02/']
+sources = ['artsrcmountrainier%(version)slinux.tgz']
+checksums = ['69aede60884eb848de043aae5294274b7ca6348b7384a8380f0ac5a4dfeff488']
+
+dependencies = [
+    ('GSL', '2.8'),
+    ('Perl', '5.42.0'),
+]
+
+fix_perl_shebang_for = ['aln2bed.pl', 'fastqReadAvg.pl', 'combinedAvg.pl', 'map2bed.pl', 'empDist.pl', 'summation.pl']
+
+_binaries = ['art_454', 'art_profiler_454', 'art_SOLiD', 'art_profiler_illumina', 'art_illumina']
+
+sanity_check_paths = {
+    'files': [f'bin/{x}' for x in _binaries],
+    'dirs': [],
+}
+
+sanity_check_commands = _binaries[:2]  # only commands that accept help output
+
+moduleclass = 'bio'

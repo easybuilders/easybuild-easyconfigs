@@ -19,12 +19,32 @@ the desired level of scalability.
 toolchain = {'name': 'GCCcore', 'version': '15.2.0'}
 toolchainopts = {'pic': True}
 
-source_urls = ['https://github.com/openpmix/openpmix/releases/download/v%(version)s']
-sources = ['%(namelower)s-%(version)s.tar.bz2']
-checksums = ['bb9021c8e100a376f5070ecca727f83a29b5f652dfe381793b88daa79a3b98a2']
+# see commit used for oac submodule at https://github.com/openpmix/openpmix/tree/v6.1.0/config
+local_oac_commit = '3064f7bd191b49a5a5554170ef7be4762246b5ee'
+
+source_urls = ['https://github.com/openpmix/openpmix/archive/refs/tags']
+sources = [
+    {
+        'download_filename': 'v%(version)s.tar.gz',
+        'filename': SOURCE_TAR_GZ,
+    },
+    {
+        # config/oac git submodule, not included in the tag tarball
+        'source_urls': ['https://github.com/open-mpi/oac/archive'],
+        'download_filename': f'{local_oac_commit}.tar.gz',
+        'filename': f'oac-{local_oac_commit[:7]}.tar.gz',
+        'extract_cmd': 'tar xzf %s --strip-components=1 -C openpmix-%(version)s/config/oac',
+    },
+]
+checksums = [
+    '3e60308e459ef4767f4ceebe711cf06b6ca5c20115e38a89d4289c4df482ed9c',  # PMIx-6.1.0.tar.gz
+    '63ce85f2d5935ba70a94bd92d74cef10af874933a238063155c62a853982fa42',  # oac-3064f7b.tar.gz
+]
 
 builddependencies = [
     ('binutils', '2.45'),
+    ('Autotools', '20250626'),
+    ('flex', '2.6.4'),
     ('Perl', '5.42.0'),
     ('pkgconf', '2.5.1'),
 ]
@@ -34,6 +54,9 @@ dependencies = [
     ('zlib', '2.3.2'),
     ('hwloc', '2.13.0'),
 ]
+
+# the tag tarball is a git snapshot without configure script
+preconfigopts = './autogen.pl && '
 
 configopts = ' --with-libevent=$EBROOTLIBEVENT --with-zlib=$EBROOTZLIB'
 configopts += ' --with-hwloc=$EBROOTHWLOC'
