@@ -1,0 +1,45 @@
+easyblock = 'CmdCp'
+
+name = 'table2asn'
+version = '20250916'
+
+homepage = 'https://www.ncbi.nlm.nih.gov/genbank/table2asn/'
+description = """
+table2asn is a command-line program that creates sequence records for submission to GenBank.
+This is the successor to tbl2asn.
+"""
+
+toolchain = {'name': 'GCCcore', 'version': '15.2.0'}
+
+source_urls = [
+    'https://ftp.ncbi.nih.gov/toolbox/ncbi_tools/converters/versions/%s/all/' %
+    (version[:4] + '-' + version[4:6] + '-' + version[6:])
+]
+sources = [{
+    'download_filename': 'table2asn.linux64.gz',
+    'filename': '%(name)s-%(version)s%(versionsuffix)s.gz',
+}]
+checksums = ['785bed9880856b208ed84d9765ca094b7c7d12d2225781c2a1854b650d3984bf']
+
+builddependencies = [
+    ('binutils', '2.45'),
+    ('patchelf', '0.18.0'),
+]
+
+cmds_map = [('.*', "cp %(name)s-%(version)s%(versionsuffix)s table2asn")]
+files_to_copy = [(['table2asn'], 'bin')]
+
+postinstallcmds = [
+    "chmod +x %(installdir)s/bin/table2asn",
+]
+
+check_readelf_rpath = False
+
+sanity_check_paths = {
+    'files': ['bin/table2asn'],
+    'dirs': [],
+}
+
+sanity_check_commands = ['table2asn -help']
+
+moduleclass = 'bio'
