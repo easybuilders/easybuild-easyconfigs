@@ -21,6 +21,7 @@ dependencies = [
     ('boto3', '1.38.27'),
     ('cryptography', '44.0.2'),
     ('setuptools', '80.9.0'),
+    ('pytest', '9.0.3'),
 ]
 
 exts_list = [
@@ -114,9 +115,31 @@ exts_list = [
     }),
     (name, version, {
         'use_pip_extras': 'aws',
+        'patches': ['toil-9.5.0-fix-cwl-import.patch'],
+        # Update Python version metadata generated when building the upstream sdist.
+        'preinstallopts': (
+            "sed -i 's/py3\\.10/py%(pyshortver)s/g; "
+            "s/python3\\.10/python%(pyshortver)s/g' src/toil/version.py && "
+        ),
         'testinstall': True,
-        'runtest': 'TOIL_TEST_QUICK=True pytest -v src/toil/test/sort/sortTest.py::SortTest::testSort',
-        'checksums': ['dae9a12b0f277355170129be38406c831da47054758e64d6693e18d7e5b45d3f'],
+        'runtest': (
+            'TOIL_AWS_ZONE=us-west-2a '  # Required for AWS test collection, even when cloud tests are skipped
+            'TOIL_SKIP_ONLINE=true '  # Skip tests requiring network access or cloud services
+            'TOIL_TEST_QUICK=true '  # Skip slow and resource-intensive tests
+            'TOIL_SKIP_DOCKER=true '  # Skip tests requiring Docker
+            'TOIL_HISTORY=0 '  # Disable Toil execution history during testing
+            'pytest -v --durations=10 '  # Verbose output and report the 10 slowest tests
+            '-k "not (testVirtualEnv or testMultiplejobs)" '  # Exclude virtualenv-specific and flaky log-order tests
+            '--ignore=src/toil/test/cwl '  # CWL extras are not installed
+            '--ignore=src/toil/test/wdl '  # WDL extras are not installed
+            '--ignore=src/toil/test/jobStores/jobStoreTest.py '  # Requires additional dependencies (stubserver, ..)
+            '--ignore=src/toil/test/lib/test_url.py '  # Requires pytest-httpserver
+            'src/toil/test'  # Run all remaining Toil tests, including Cactus and AWS tests
+        ),
+        'checksums': [
+            {'toil-9.5.0.tar.gz': 'dae9a12b0f277355170129be38406c831da47054758e64d6693e18d7e5b45d3f'},
+            {'toil-9.5.0-fix-cwl-import.patch': 'b7c648ad7032e26fd1fa77bb6b526bde5ff9658c340ce521a577a5ca2c7bd9e2'},
+        ],
     }),
 ]
 
