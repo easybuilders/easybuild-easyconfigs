@@ -1,0 +1,61 @@
+On CI it defaults to importing JSON files with slow and disabled tests.
+Those are then skipped upon execution.
+
+Enable the default for non-CI environments to cut down testing time.
+Don't check for SANDCASTLE when determining whether to skip disabled tests.
+However, the disabled-tests JSON file needs to be downloaded from S3 and placed at "tests/.pytorch-disabled-tests.json".
+
+This file may be modified and/or redownloaded in import_test_stats.py
+Disable this by just returning it's content as-if it is always up to date.
+If it doesn't exist the failure will be handled by the calling function.
+This modification removes the PR number field, so make it optional in the tuple expansion to allow either format.
+
+Recontexted for PyTorch 2.16.0: check_if_enable moved in torch/testing/_internal/common_utils.py
+and matches_test was renamed to _matches_test (now taking the test names explicitly).
+
+Author: Alexander Grund (TU Dresden)
+diff --git a/test/run_test.py b/test/run_test.py
+index 33bffb6cb37..651a980ce4a 100755
+--- a/test/run_test.py
++++ b/test/run_test.py
+@@ -699,7 +699,7 @@ def run_test(
+ 
+     # NB: These features are not available for C++ tests, but there is little incentive
+     # to implement it because we have never seen a flaky C++ test before.
+-    if IS_CI and not is_cpp_test:
++    if not is_cpp_test:
+         ci_args = ["--import-slow-tests", "--import-disabled-tests"]
+         if RERUN_DISABLED_TESTS:
+             ci_args.append("--rerun-disabled-tests")
+diff --git a/tools/stats/import_test_stats.py b/tools/stats/import_test_stats.py
+index 89f7afe5005..1d64607bb76 100644
+--- a/tools/stats/import_test_stats.py
++++ b/tools/stats/import_test_stats.py
+@@ -53,6 +53,8 @@ def fetch_and_cache(
+     Path(dirpath).mkdir(exist_ok=True)
+ 
+     path = os.path.join(dirpath, name)
++    with open(path) as f:
++        return cast(dict[str, Any], json.load(f))
+     print(f"Downloading {url} to {path}")
+ 
+     def is_cached_file_valid() -> bool:
+diff --git a/torch/testing/_internal/common_utils.py b/torch/testing/_internal/common_utils.py
+index 29c5a491df7..9221529dd03 100644
+--- a/torch/testing/_internal/common_utils.py
++++ b/torch/testing/_internal/common_utils.py
+@@ -3717,11 +3717,11 @@ def check_if_enable(test: unittest.TestCase):
+     if reason is not None:
+         raise unittest.SkipTest(reason)
+ 
+-    if not IS_SANDCASTLE:
++    if True:
+         should_skip = False
+         skip_msg = ""
+-
+-        for disabled_test, (issue_url, platforms) in disabled_tests_dict.items():
++        # Allow for a potentially existing PR number
++        for disabled_test, (*pr_num, issue_url, platforms) in disabled_tests_dict.items():
+             if _matches_test(disabled_test, classname, test_name, sanitized_testname):
+                 platform_to_conditional: dict = {
+                     "mac": IS_MACOS,
