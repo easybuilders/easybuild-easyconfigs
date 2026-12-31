@@ -1,0 +1,23 @@
+Use the EasyBuild-provided fast_float, fmt and utfcpp instead of the bundled git submodules
+(adapted from vcpkg's ports/xlnt/fix-configure-dependencies.patch)
+author: Simon Pinches (ITER Organization)
+--- xlnt-1.6.1.orig/source/CMakeLists.txt
++++ xlnt-1.6.1/source/CMakeLists.txt
+@@ -209,10 +209,13 @@
+ 	PRIVATE
+ 	${XLNT_SOURCE_DIR}
+ 	${XLNT_SOURCE_DIR}/../third-party/libstudxml
+-    ${XLNT_SOURCE_DIR}/../third-party/miniz
+-    ${XLNT_SOURCE_DIR}/../third-party/utfcpp/source
+-    ${XLNT_SOURCE_DIR}/../third-party/fmt/include
+-    ${XLNT_SOURCE_DIR}/../third-party/fast_float/include)
++    ${XLNT_SOURCE_DIR}/../third-party/miniz)
++
++# use the system fast_float, fmt and utfcpp instead of the bundled git submodules
++find_package(FastFloat CONFIG REQUIRED)
++find_package(fmt CONFIG REQUIRED)
++find_package(utf8cpp CONFIG REQUIRED)
++target_link_libraries(xlnt PRIVATE FastFloat::fast_float fmt::fmt-header-only utf8cpp::utf8cpp)
+ 
+ # Platform- and file-specific settings, MSVC
+ if(MSVC)

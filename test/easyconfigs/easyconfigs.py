@@ -619,9 +619,9 @@ class EasyConfigTest(TestCase):
                 # and IMAS-* on 2023b
                 (r'21', [r'Octave-9\.2\.0', r'MDSplus-7\.1', r'JPype-1\.5\.0',
                          r'IMAS-.*-2023b', r'IMAS-.*-GCCcore-13\.2\.0', r'Bazel-7\.4\.1']),
-                # Java 25 is used as dep for MDSplus 7.1, IMAS-* and SimDB (via IMAS-Python) on 2025b
+                # Java 25 is used as dep for MDSplus 7.1, IMAS-*, SimDB (via IMAS-Python) and Scilab 2027.0.0 on 2025b
                 (r'25', [r'MDSplus-7\.1.*-GCCcore-14\.3\.0', r'IMAS-.*-2025b', r'IMAS-.*-GCCcore-14\.3\.0',
-                         r'SimDB-.*-2025b']),
+                         r'SimDB-.*-2025b', r'Scilab-2027\.0\.0']),
             ],
             # libxc 4.x is required by libGridXC
             # (Qiskit depends on PySCF), Elk 7.x requires libxc >= 5

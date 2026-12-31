@@ -1,0 +1,90 @@
+Build Scilab 2027.0.0 against Tcl/Tk 9:
+- Tk 9 installs its library as libtcl9tk9.0.so; let configure find it
+- Tcl 9 no longer defines the CONST macro
+- Tcl 9 hides interp->errorLine; use Tcl_GetErrorLine() for Tcl >= 8.6, including 9.x
+- "package require Tk 8.0" only accepts Tk 8.x in Tcl 9; accept 8.0 and later
+(the ISO-8859-1 graphics/tcl/ged/Axes.tcl is converted to UTF-8 in the easyconfig)
+author: Simon Pinches (ITER Organization)
+diff -ru orig/scilab/configure scilab-2027.0.0/scilab/configure
+--- scilab-2027.0.0.orig/scilab/configure
++++ scilab-2027.0.0/scilab/configure
+@@ -44492,7 +44492,7 @@
+ 
+ dirs="$USER_TK_LIB_PATH $DEVTOOLS_LIBDIR /lib /usr/lib /usr/lib64 /usr/lib/tk /usr/lib/tk8.* /shlib /shlib/tk /shlib/tk8.* /usr/shlib /shlib/tk /usr/shlib/tk8.* /usr/local/lib /usr/local/lib/tk /usr/local/lib/tk8.* /usr/local/shlib /usr/X11/lib/tk /usr/X11/lib/tk8.*  /usr/lib/X11 /usr/lib/X11/tk /usr/lib/X11/tk8.* ../lib ../../lib /usr/tk /usr/local/tk /usr/local/tk/lib /usr/tk/lib /usr/local/tcl /usr/tcl /usr/local/tcl/lib /usr/tcl/lib /sw/lib /usr/lib/$MULTIARCH_HOST ."
+ libexts="so so.1.0 sl dylib a"
+-libnames="tk$CHK_TK_MAJ.$CHK_TK_MIN tk.$CHK_TK_MAJ.$CHK_TK_MIN tk$CHK_TK_MAJ$CHK_TK_MIN tk.$CHK_TK_MAJ$CHK_TK_MIN"
++libnames="tk$CHK_TK_MAJ.$CHK_TK_MIN tcl${CHK_TK_MAJ}tk$CHK_TK_MAJ.$CHK_TK_MIN tk.$CHK_TK_MAJ.$CHK_TK_MIN tk$CHK_TK_MAJ$CHK_TK_MIN tk.$CHK_TK_MAJ$CHK_TK_MIN"
+ 
+ TK_PLUS="$TCL_LIB -lX11"
+ 
+diff -ru orig/scilab/modules/tclsci/includes/ScilabEval.h scilab-2027.0.0/scilab/modules/tclsci/includes/ScilabEval.h
+--- scilab-2027.0.0.orig/scilab/modules/tclsci/includes/ScilabEval.h
++++ scilab-2027.0.0/scilab/modules/tclsci/includes/ScilabEval.h
+@@ -27,7 +27,7 @@
+  * @param argv
+  * @return <ReturnValue>
+  */
+-TCLSCI_IMPEXP  int TCL_EvalScilabCmd(ClientData clientData, Tcl_Interp * theinterp, int objc, CONST char ** argv);
++TCLSCI_IMPEXP  int TCL_EvalScilabCmd(ClientData clientData, Tcl_Interp * theinterp, int objc, const char ** argv);
+ 
+ #endif /* __SCILABEVAL__ */
+ /*--------------------------------------------------------------------------*/
+diff -ru orig/scilab/modules/tclsci/src/c/ScilabEval.h scilab-2027.0.0/scilab/modules/tclsci/src/c/ScilabEval.h
+--- scilab-2027.0.0.orig/scilab/modules/tclsci/src/c/ScilabEval.h
++++ scilab-2027.0.0/scilab/modules/tclsci/src/c/ScilabEval.h
+@@ -27,6 +27,6 @@
+  * @param argv
+  * @return <ReturnValue>
+  */
+-int TCL_EvalScilabCmd(ClientData clientData, Tcl_Interp * theinterp, int objc, CONST char ** argv);
++int TCL_EvalScilabCmd(ClientData clientData, Tcl_Interp * theinterp, int objc, const char ** argv);
+ 
+ #endif /* __SCILABEVAL_H__ */
+diff -ru orig/scilab/modules/tclsci/src/c/TCL_getErrorLine.c scilab-2027.0.0/scilab/modules/tclsci/src/c/TCL_getErrorLine.c
+--- scilab-2027.0.0.orig/scilab/modules/tclsci/src/c/TCL_getErrorLine.c
++++ scilab-2027.0.0/scilab/modules/tclsci/src/c/TCL_getErrorLine.c
+@@ -21,7 +21,7 @@
+ #ifdef TCL_MAJOR_VERSION
+ #ifdef TCL_MINOR_VERSION
+ #if TCL_MAJOR_VERSION >= 8
+-#if TCL_MINOR_VERSION >= 6
++#if TCL_MAJOR_VERSION > 8 || TCL_MINOR_VERSION >= 6
+     return Tcl_GetErrorLine(interp);
+ #else
+     /* 8.5 */
+diff -ru orig/scilab/modules/tclsci/src/cpp/ScilabEval.cpp scilab-2027.0.0/scilab/modules/tclsci/src/cpp/ScilabEval.cpp
+--- scilab-2027.0.0.orig/scilab/modules/tclsci/src/cpp/ScilabEval.cpp
++++ scilab-2027.0.0/scilab/modules/tclsci/src/cpp/ScilabEval.cpp
+@@ -30,7 +30,7 @@
+ }
+ 
+ /*--------------------------------------------------------------------------*/
+-int TCL_EvalScilabCmd(ClientData clientData, Tcl_Interp * theinterp, int objc, CONST char ** argv)
++int TCL_EvalScilabCmd(ClientData clientData, Tcl_Interp * theinterp, int objc, const char ** argv)
+ {
+     int isInterruptible = 1;
+     char *pstCommand = NULL;
+diff -ru orig/scilab/modules/tclsci/tcl/sciGUI/local_extra/combobox-2.3/combobox.tcl scilab-2027.0.0/scilab/modules/tclsci/tcl/sciGUI/local_extra/combobox-2.3/combobox.tcl
+--- scilab-2027.0.0.orig/scilab/modules/tclsci/tcl/sciGUI/local_extra/combobox-2.3/combobox.tcl
++++ scilab-2027.0.0/scilab/modules/tclsci/tcl/sciGUI/local_extra/combobox-2.3/combobox.tcl
+@@ -27,7 +27,7 @@
+ #
+ # ... and many others over the years.
+ 
+-package require Tk 8.0
++package require Tk 8.0-
+ package provide combobox 2.3
+ 
+ namespace eval ::combobox {
+diff -ru orig/scilab/modules/tclsci/tcl/utils/Combobox.tcl scilab-2027.0.0/scilab/modules/tclsci/tcl/utils/Combobox.tcl
+--- scilab-2027.0.0.orig/scilab/modules/tclsci/tcl/utils/Combobox.tcl
++++ scilab-2027.0.0/scilab/modules/tclsci/tcl/utils/Combobox.tcl
+@@ -27,7 +27,7 @@
+ #
+ # ... and many others over the years.
+ 
+-package require Tk 8.0
++package require Tk 8.0-
+ package provide combobox 2.3
+ 
+ namespace eval ::combobox {
