@@ -1,0 +1,45 @@
+easyblock = 'PythonBundle'
+
+name = 'numba-cuda'
+version = '0.30.4'
+versionsuffix = '-CUDA-%(cudaver)s'
+
+homepage = 'https://numba.pydata.org/'
+description = """Numba-CUDA provides a CUDA target for the Numba Python JIT
+Compiler. It is used for writing SIMT kernels in Python, for providing
+Python bindings for accelerated device libraries, and as a compiler for
+user-defined functions in accelerated libraries like RAPIDS."""
+
+toolchain = {'name': 'foss', 'version': '2026.1'}
+toolchainopts = {'pic': True}
+
+builddependencies = [
+    ('poetry', '2.3.4'),  # required for tests
+    ('ml_dtypes', '0.5.4'),  # required for tests
+    ('filecheck-python', '1.0.6'),  # required for tests
+    ('pytest-benchmark', '5.3.1'),  # required for tests
+]
+
+dependencies = [
+    ('Python', '3.14.2'),
+    ('Python-bundle-PyPI', '2026.04'),  # for pytest
+    ('CUDA', '13.3.0', '', SYSTEM),
+    ('CUDA-Python', '13.3.1', versionsuffix),
+    ('numba', '0.65.1'),
+]
+
+exts_list = [
+    ('numba_cuda', version, {
+        'runtest': "cd testing && pytest --pyargs numba.cuda.tests -v",
+        'source_urls': ['https://github.com/NVIDIA/numba-cuda/archive/refs/tags/'],
+        'sources': [V_VERSION_TAR_GZ],
+        'testinstall': True,
+        'checksums': ['52a41fdb295144fd68a86ee4d66b02bf88d58f885feb13adf815edb3f4ea31af'],
+    }),
+]
+
+sanity_check_commands = [
+    'python -c "from numba import cuda; print(cuda.__file__)" | grep %(installdir)s',
+]
+
+moduleclass = 'lang'
