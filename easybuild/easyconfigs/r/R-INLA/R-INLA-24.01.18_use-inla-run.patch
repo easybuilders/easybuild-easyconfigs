@@ -1,0 +1,17 @@
+Use non-MKL inla.run wrapper by default on Linux in inla.call.builtin().
+The foss easyconfigs build the non-MKL inla binary (-DINLA_LINK_WITH_OPENBLAS)
+and symlink only inla and fmesher into INLA/bin/linux/64bit/, so inla.mkl.run
+fails at runtime with a missing inla.mkl binary.
+See https://github.com/EESSI/software-layer/issues/2021
+Author: Steffen Bollmann (The University of Queensland)
+--- a/rinla/R/inla.call.R
++++ b/rinla/R/inla.call.R
+@@ -11,7 +11,7 @@
+     } else if (inla.os("mac.arm64")) {
+         fnm <- system.file("bin/mac.arm64/inla.run", package = "INLA")
+     } else if (inla.os("linux")) {
+-        fnm <- system.file(paste("bin/linux/", inla.os.32or64bit(), "bit/inla.mkl.run", sep = ""), package = "INLA")
++        fnm <- system.file(paste("bin/linux/", inla.os.32or64bit(), "bit/inla.run", sep = ""), package = "INLA")
+     } else if (inla.os("windows")) {
+         fnm <- system.file(paste("bin/windows/", inla.os.32or64bit(), "bit/inla.exe", sep = ""), package = "INLA")
+     } else {

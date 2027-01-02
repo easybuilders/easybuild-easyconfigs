@@ -72,9 +72,13 @@ components = [
         'start_dir': 'fmesher',
     }),
     ('rinla', version, {
-        'patches': ['R-INLA-24.01-18_remove-hardcoding.patch'],
+        'patches': [
+            'R-INLA-24.01-18_remove-hardcoding.patch',
+            'R-INLA-24.01.18_use-inla-run.patch',
+        ],
         'checksums': default_component_specs['checksums'] + [
             'fca2bab58ad0bfd08422c06af8991a85f537caccbfbfe1bd6cb5e6892503c7d4',
+            'bdbdb5f79cc5cf7e0517d4d2cac06cb0595028497f4a9e6213d652fb1569dad8',
         ],
         'easyblock': 'RPackage',
         'start_dir': 'r-inla-Version_%(version)s/rinla',
@@ -97,7 +101,10 @@ sanity_check_paths = {
     'dirs': ['doc', 'include/GMRFLib'],
 }
 
-sanity_check_commands = ["Rscript -e 'library(INLA)'"] + ["%s -h" % x for x in local_bins]
+sanity_check_commands = [
+    "Rscript -e 'library(INLA); res <- inla(dist ~ speed, data = datasets::cars, num.threads = 1, safe = FALSE); "
+    "stopifnot(identical(nrow(res$summary.fixed), 2L), all(is.finite(res$summary.fixed[, 1])))'",
+] + ["%s -h" % x for x in local_bins]
 
 modextrapaths = {'R_LIBS_SITE': ''}
 
